@@ -23,11 +23,16 @@ const SNAPSHOTTYPE_CLEAR_USESKILL = 0x001a;
 const SNAPSHOTTYPE_SETDESTPARAM = 0x001c;
 const SNAPSHOTTYPE_SETPOINTPARAM = 0x001e;
 const SNAPSHOTTYPE_SETSKILLSTATE = 0x004c;
+const SNAPSHOTTYPE_BANKWINDOW = 0x0056;
+const SNAPSHOTTYPE_CHANGEBANKPASS = 0x0057;
+const SNAPSHOTTYPE_CONFIRMBANKPASS = 0x0058;
 const SNAPSHOTTYPE_SETSTATE = 0x006a;
 const SNAPSHOTTYPE_DOUSESKILLPOINT = 0x007d;
 const SNAPSHOTTYPE_SET_STAT_LEVEL = 0x00a4;
 const SNAPSHOTTYPE_SET_JOB_SKILL = 0x00a7;
 const SNAPSHOTTYPE_SET_GROWTH_LEARNING_POINT = 0x00a6;
+const SNAPSHOTTYPE_SETTARGET = 0x00ae;
+const SNAPSHOTTYPE_SETACTIONPOINT = 0x00c5;
 const SNAPSHOTTYPE_DOAPPLYUSESKILL = 0x00d7;
 const SNAPSHOTTYPE_ADD_OBJ = 0x00f0;
 const SNAPSHOTTYPE_ENDSKILLQUEUE = 0x00e5;
@@ -45,6 +50,7 @@ const SNAPSHOTTYPE_MOVERMOVED2 = 0x00cc;
 const SNAPSHOTTYPE_MOVERBEHAVIOR2 = 0x00cd;
 const SNAPSHOTTYPE_MOVERANGLE = 0x00ce;
 const SNAPSHOTTYPE_MELEE_ATTACK = 0x00e0;
+const SNAPSHOTTYPE_MAGIC_ATTACK = 0x00e1;
 const SNAPSHOTTYPE_RANGE_ATTACK = 0x00e2;
 const SNAPSHOTTYPE_MELEE_ATTACK2 = 0x00e4;
 const SNAPSHOTTYPE_DEL_OBJ = 0x00f1;
@@ -81,6 +87,9 @@ const MI_MADA_CHITLLER = 226;
 const NULL_CHGPARAM = 0x7fffffff;
 const AF_GENERIC = 0x00000001;
 const AF_MISS = 0x00000002;
+const AF_MAGIC = 0x00000008;
+const AF_MELEESKILL = 0x00000010;
+const AF_MAGICSKILL = 0x00000020;
 const AF_CRITICAL = 0x000000c0;
 const AF_RANGE = 0x00004000;
 const BELLI_PEACEFUL = 1;
@@ -166,6 +175,11 @@ const MAX_VENDOR_INVENTORY = 100;
 const MAX_VENDOR_INVENTORY_TAB = 4;
 const MAX_VAGRANT_LEVEL = 15;
 const MAX_GOLD = 2147483647;
+const SKILL_FULL_RESOURCE_REQUIREMENT = 9999999;
+const ACTION_POINT_MAX = 100;
+const ACTION_POINT_REGEN_INTERVAL_MS = 3000;
+const ACTION_POINT_REGEN_AMOUNT = 2;
+const ACTION_SLOT_COSTS = [0, 6, 8, 11, 30];
 const BABARIO_QUEST_ID = "babario_aibatt_cleanup";
 const BABARIO_QUEST_TARGET = 3;
 const BABARIO_QUEST_REWARD = { exp: 120, gold: 250, itemId: ITEM_TWINKLESTONE, itemCount: 1 };
@@ -173,13 +187,16 @@ const AUTO_ATTACK_INTERVAL_MS = 850;
 const ATTACK_ANIMATION_BASE_MS = 1350;
 const RANGE_ATTACK_REACH = 15;
 const RANGE_ATTACK_DISTANCE_GRACE = 3;
+const MAGIC_ATTACK_REACH = 15;
+const MAGIC_ATTACK_DISTANCE_GRACE = 0.5;
 const RANGE_AUTO_MOVE_PAUSE_MS = 450;
 const RANGE_SFX_DUPLICATE_SUPPRESS_MS = 900;
-const MELEE_ATTACK_REACH = 14;
+const MELEE_ATTACK_REACH = 5;
 const SKILL_ATTACK_REACH = 28;
 const ATTACK_APPROACH_GRACE_MS = 20000;
 const RANGE_SFX_FALLBACK_DAMAGE_MS = 2200;
-const SKILL_DAMAGE_DELAY_MS = 850;
+const SFX_DAMAGE_EXPIRE_MS = 10000;
+const BLINKPOOL_TELEPORT_WINDOW_MS = 6000;
 const MIN_PHYSICAL_DAMAGE = 1;
 const MONSTER_CLAIM_TIMEOUT_MS = 5000;
 const SKILL_RANGE_WORLD_SCALE = SKILL_ATTACK_REACH / 4;
@@ -199,6 +216,7 @@ const MONSTER_LEASH_RANGE = 120;
 const MONSTER_ATTACK_REACH = 3.4;
 const MONSTER_CHASE_STEP = 8;
 const MONSTER_RETURN_STEP = 7;
+const MONSTER_AGGRO_FIRST_ATTACK_DELAY_MS = 700;
 const MONSTER_ATTACK_INTERVAL_MS = 1800;
 const NPC_GUARD_WANDER_RADIUS = 5;
 const DROP_PROBABILITY_MAX = 3000000000;
@@ -228,6 +246,7 @@ const WORLD_ORIGIN = { x: 6971.984, y: 99.8, z: 3336.884 };
 const OBJMSG_PICKUP = 11;
 const OBJMSG_ATK1 = 29;
 const OBJMSG_ATK_RANGE1 = 35;
+const OBJMSG_ATK_MAGIC1 = 36;
 const JOB_VAGRANT = 0;
 const JOB_MERCENARY = 1;
 const JOB_ACROBAT = 2;
@@ -319,6 +338,7 @@ const DEFINE_SCRIPT_VALUES = new Map([
   ...loadNumericDefines(DEFINE_JOB_PATH, ["JOB_"], false),
   ...loadNumericDefines(DEFINE_NEUZ_PATH, ["PARTS_"], false)
 ]);
+const SKILL_BLINKPOOL = skillDefine("SI_MAG_MAG_BLINKPOOL");
 const JOB_PROPS = loadJobProps();
 const ITEM_PROPS = loadItemProps();
 const SET_ITEM_BONUSES = loadSetItemBonuses();
@@ -336,6 +356,7 @@ const IK2_FOOD = itemKind("IK2_FOOD");
 const IK2_REFRESHER = itemKind("IK2_REFRESHER");
 const IK2_POTION = itemKind("IK2_POTION");
 const IK2_BLINKWING = itemKind("IK2_BLINKWING");
+const IK2_BULLET = itemKind("IK2_BULLET");
 const IK3_BLINKWING = itemKind("IK3_BLINKWING");
 const IK3_TOWNBLINKWING = itemKind("IK3_TOWNBLINKWING");
 const IK3_SWD = itemKind("IK3_SWD");
@@ -358,6 +379,22 @@ const BLINKWING_TOWN_TARGETS = [
   { key: "darkon1", worldId: WORLD_MADRIGAL, pos: { x: 5519, y: 75, z: 3894 }, angle: 0 },
   { key: "darkon3", worldId: WORLD_MADRIGAL, pos: { x: 3221, y: 10, z: 3416 }, angle: 0 },
   { key: "harmonin", worldId: WORLD_MADRIGAL, pos: { x: 5936, y: 100, z: 5421 }, angle: 143 }
+];
+const TELEPORT_DESTINATION_LABELS = [
+  "Flaris",
+  "Saint Morning",
+  "Darkon 1",
+  "Darkon 2",
+  "Darkon 3",
+  "Harmonin",
+  "Mars Dungeon",
+  "Garden of Rhisis",
+  "Ivillis Dungeon",
+  "Deadwalderness",
+  "Dekane Mine",
+  "Volcane",
+  "Aminus",
+  "Aminus Master"
 ];
 
 const BABARIO_SHOP = [
@@ -604,6 +641,7 @@ const NOISY_PACKET_TYPES = new Set([
   PACKET.PLAYERANGLE,
   PACKET.SETTARGET,
   PACKET.MELEE_ATTACK,
+  PACKET.MAGIC_ATTACK,
   PACKET.RANGE_ATTACK,
   PACKET.MELEE_ATTACK2,
   PACKET.SFX_ID,
@@ -974,6 +1012,8 @@ function loadItemProps() {
         itemLevel: clampInt(parseResourceNumber(tokens[23], 0), 0, 1000),
         itemRare: clampInt(parseResourceNumber(tokens[24], parseResourceNumber(tokens[23], 0)), -1, 1000),
         shopAble: parseResourceNumber(tokens[25], -1),
+        linkKindBulletToken: tokens[28] ?? "=",
+        linkKindBullet: resolveScriptValue(tokens[28], -1),
         abilityMin: clampInt(parseResourceNumber(tokens[30], 0), 0, MAX_GOLD),
         abilityMax: clampInt(parseResourceNumber(tokens[31], 0), 0, MAX_GOLD),
         weaponTypeToken: tokens[39] ?? "",
@@ -986,6 +1026,7 @@ function loadItemProps() {
         dmgShift: parseResourceNumber(tokens[50], 0),
         attackRangeToken: tokens[51] ?? "",
         attackRange: resolveScriptValue(tokens[51], 0),
+        reqMp: normalizeSkillCost(parseResourceNumber(tokens[68], 0)),
         limitLevel1: clampInt(parseResourceNumber(tokens[116], 0), 0, 1000),
         sfxObj: resolveScriptValue(tokens[79], NULL_ID),
         sfxObj3: resolveScriptValue(tokens[81], NULL_ID),
@@ -1084,6 +1125,8 @@ function loadSkillProps() {
         requiredKind3: resolveScriptValue(tokens[29], -1),
         requiredHandedToken: tokens[16] ?? "=",
         requiredHanded: resolveScriptValue(tokens[16], -1),
+        linkKindBulletToken: tokens[28] ?? "=",
+        linkKindBullet: resolveScriptValue(tokens[28], -1),
         requiredBulletKind3Token: tokens[28] ?? "=",
         requiredBulletKind3: resolveScriptValue(tokens[28], -1),
         skillReadyTypeToken: tokens[75] ?? "=",
@@ -1116,6 +1159,11 @@ function parseSkillAddNumber(token, fallback = null) {
   return Number.isFinite(resolved) ? resolved : fallback;
 }
 
+function normalizeSkillCost(value) {
+  if (value === null || value === undefined || value === NULL_ID) return 0;
+  return clampInt(value, 0, MAX_GOLD);
+}
+
 function loadSkillAddProps() {
   const props = new Map();
   try {
@@ -1144,15 +1192,28 @@ function loadSkillAddProps() {
         effects.push({ dst, value: clampInt(value, -MAX_GOLD, MAX_GOLD) });
       }
 
+      const skillBaseProp = SKILL_PROPS.get(skillId);
+      const cooldown = parseSkillAddNumber(tokens[26], null);
+      const cooldownMs = cooldown === null || cooldown === NULL_ID
+        ? (skillBaseProp?.skillReadyTimeMs ?? 0)
+        : cooldown;
+      const castingTime = parseSkillAddNumber(tokens[27], null);
       const durationMs = clampInt(parseSkillAddNumber(tokens[31], 0), 0, MAX_GOLD);
       const prop = {
         skillId,
         level,
         durationMs,
         effects,
-        cooldownMs: clampInt(parseSkillAddNumber(tokens[26], 0), 0, MAX_GOLD),
-        castingTimeMs: clampInt(parseSkillAddNumber(tokens[27], 0), 0, MAX_GOLD),
-        range: clampInt(parseSkillAddNumber(tokens[28], 0), 0, MAX_GOLD)
+        reqMp: normalizeSkillCost(parseSkillAddNumber(tokens[24], 0)),
+        reqFp: normalizeSkillCost(parseSkillAddNumber(tokens[25], 0)),
+        cooldownMs: clampInt(cooldownMs, 0, MAX_GOLD),
+        castingTimeMs: clampInt(castingTime === null || castingTime === NULL_ID ? 0 : castingTime, 0, MAX_GOLD),
+        range: clampInt(parseSkillAddNumber(tokens[28], 0), 0, MAX_GOLD),
+        circleTimeMs: clampInt(parseSkillAddNumber(tokens[29], 0), 0, MAX_GOLD),
+        painTimeMs: clampInt(parseSkillAddNumber(tokens[30], 0), 0, MAX_GOLD),
+        skillTimeMs: durationMs,
+        skillCount: clampInt(parseSkillAddNumber(tokens[32], 1), 1, MAX_GOLD),
+        comboSkillTimeMs: clampInt(parseSkillAddNumber(tokens[35], 0), 0, MAX_GOLD)
       };
 
       if (!props.has(skillId)) props.set(skillId, new Map());
@@ -1305,6 +1366,25 @@ function parseCharacterBlock(lines) {
       rareMin: Number.parseInt(match[4], 10),
       rareMax: Number.parseInt(match[5], 10),
       totalNum: Number.parseInt(match[6], 10)
+    };
+    if (rule.kind3 < 0) continue;
+    if (!rulesByTab.has(tab)) rulesByTab.set(tab, []);
+    rulesByTab.get(tab).push(rule);
+  }
+
+  for (const match of text.matchAll(/AddVendorItemLang\s*\(([^)]*)\)/g)) {
+    const args = parseDropArgs(match[1]);
+    if (args.length < 8) continue;
+    const tab = clampInt(Number.parseInt(args[2], 10), 0, MAX_VENDOR_INVENTORY_TAB - 1);
+    const rule = {
+      tab,
+      kind3: resolveScriptValue(args[3], -1),
+      job: Number.parseInt(args[4], 10),
+      rareMin: Number.parseInt(args[5], 10),
+      rareMax: Number.parseInt(args[6], 10),
+      totalNum: Number.parseInt(args[7], 10),
+      lang: args[0],
+      subLang: Number.parseInt(args[1], 10)
     };
     if (rule.kind3 < 0) continue;
     if (!rulesByTab.has(tab)) rulesByTab.set(tab, []);
@@ -2186,14 +2266,15 @@ function normalizeEquipmentEntry(entry) {
   return null;
 }
 
-function pushPackedInventoryEntry(entries, itemId, count) {
+function pushPackedInventoryEntry(entries, itemId, count, abilityOption = 0) {
   let remaining = clampInt(count, 1, 32767);
   const stackMax = stackMaxForItem(itemId);
+  const upgrade = clampInt(abilityOption, 0, 20);
 
   if (stackMax > 1) {
     for (const entry of entries) {
       if (remaining <= 0) break;
-      if (entry.itemId !== itemId || entry.count >= stackMax) continue;
+      if (entry.itemId !== itemId || entry.abilityOption !== upgrade || entry.count >= stackMax) continue;
       const take = Math.min(stackMax - entry.count, remaining);
       entry.count += take;
       remaining -= take;
@@ -2202,7 +2283,7 @@ function pushPackedInventoryEntry(entries, itemId, count) {
 
   while (remaining > 0 && entries.length < MAX_INVENTORY) {
     const take = Math.min(stackMax, remaining);
-    entries.push({ itemId, count: take });
+    entries.push({ itemId, count: take, abilityOption: upgrade });
     remaining -= take;
   }
 }
@@ -2212,7 +2293,7 @@ function packedInventoryEntries(inventory) {
   for (const rawEntry of inventory) {
     const entry = normalizeInventoryEntry(rawEntry);
     if (!entry) continue;
-    pushPackedInventoryEntry(entries, entry.itemId, entry.count);
+    pushPackedInventoryEntry(entries, entry.itemId, entry.count, entry.abilityOption);
     if (entries.length >= MAX_INVENTORY) break;
   }
   return entries;
@@ -2520,6 +2601,48 @@ function consumeUseItemRecord(client, record, state) {
   return { oldCount, newCount };
 }
 
+function consumeEquippedBullet(client, state, count = 1) {
+  if (!client?.character || !client.playerId || !Array.isArray(client.itemRecords)) return false;
+
+  const record = equippedBulletRecord(client);
+  if (!record || count <= 0) return false;
+
+  const oldCount = clampInt(record.count ?? 1, 1, stackMaxForItem(record.itemId));
+  const newCount = Math.max(0, oldCount - count);
+  let nextEquipEntry = null;
+
+  if (newCount > 0) {
+    record.count = newCount;
+  } else {
+    const itemId = record.itemId;
+    client.itemRecords = client.itemRecords.filter((itemRecord) => itemRecord !== record);
+    const nextRecord = client.itemRecords.find((itemRecord) => (
+      itemRecord.part === null
+      && itemRecord.slot >= 0
+      && itemRecord.slot < MAX_INVENTORY
+      && itemRecord.itemId === itemId
+      && clampInt(itemRecord.count ?? 0, 0, stackMaxForItem(itemRecord.itemId)) > 0
+    ));
+    if (nextRecord) {
+      nextRecord.slot = MAX_INVENTORY + PARTS.BULLET;
+      nextRecord.part = PARTS.BULLET;
+      nextEquipEntry = { record: nextRecord, equip: true, part: PARTS.BULLET };
+    }
+  }
+
+  saveItemRecords(client.character, client.itemRecords, state);
+  sendSnapshot(client, 1, (writer) => {
+    writeUpdateItemCountEntry(writer, client.playerId, record.objId, newCount);
+  });
+  if (nextEquipEntry) sendDoEquipEntries(client, [nextEquipEntry]);
+
+  console.log(
+    `[Cache] BULLET_DOWN player=${client.character.name} obj=${record.objId} ` +
+    `item=${record.itemId} count=${oldCount}->${newCount}`
+  );
+  return true;
+}
+
 function useBlinkWingItem(client, record, item, state) {
   if (!client.world || !client.playerId || !client.character) return true;
 
@@ -2676,12 +2799,58 @@ function isBowEquipped(client) {
   return equippedWeaponProp(client)?.kind3 === IK3_BOW;
 }
 
+function isWandEquipped(client) {
+  return equippedWeaponProp(client)?.kind3 === IK3_WAND;
+}
+
 function isArrowItem(itemId) {
   return ITEM_PROPS.get(itemId)?.kind3 === IK3_ARROW;
 }
 
+function equippedBulletRecord(client) {
+  return equippedRecordByPart(client, PARTS.BULLET);
+}
+
+function linkedBulletKind2(prop) {
+  const value = prop?.linkKindBullet ?? prop?.requiredBulletKind3 ?? -1;
+  return clampInt(value, -1, NULL_ID);
+}
+
+function propNeedsEquippedBullet(prop) {
+  const requiredKind2 = linkedBulletKind2(prop);
+  return requiredKind2 >= 0 && requiredKind2 !== NULL_ID;
+}
+
+function bulletRequirementError(client, prop, label = "that skill") {
+  const requiredKind2 = linkedBulletKind2(prop);
+  if (requiredKind2 < 0 || requiredKind2 === NULL_ID) return "";
+
+  const record = equippedBulletRecord(client);
+  const bullet = ITEM_PROPS.get(record?.itemId);
+  const count = clampInt(record?.count ?? 0, 0, stackMaxForItem(record?.itemId ?? 0));
+  if (!record || count <= 0 || bullet?.kind2 !== requiredKind2) {
+    return `Wrong ammunition for ${label}.`;
+  }
+  return "";
+}
+
 function isRangeAttackType(type) {
   return type === PACKET.RANGE_ATTACK;
+}
+
+function isMagicAttackType(type) {
+  return type === PACKET.MAGIC_ATTACK;
+}
+
+function isProjectileAttackType(type) {
+  return isRangeAttackType(type) || isMagicAttackType(type);
+}
+
+function attackTypeLabel(type) {
+  if (type === PACKET.MELEE_ATTACK2) return "MELEE_ATTACK2";
+  if (type === PACKET.MAGIC_ATTACK) return "MAGIC_ATTACK";
+  if (type === PACKET.RANGE_ATTACK) return "RANGE_ATTACK";
+  return "MELEE_ATTACK";
 }
 
 function attackRangeToReach(attackRange) {
@@ -2699,8 +2868,13 @@ function attackRangeToReach(attackRange) {
 
 function attackReachForType(client, type, source = "") {
   if (source === "skill") return SKILL_ATTACK_REACH;
+  // Source CMover::CMD_SetMagicAttack always uses GetAttackRange(AR_WAND),
+  // not the wand item's dwAttackRange field.
+  if (isMagicAttackType(type)) return MAGIC_ATTACK_REACH;
   const weaponRange = attackRangeToReach(equippedWeaponProp(client)?.attackRange ?? 0);
-  if (isRangeAttackType(type) || isBowEquipped(client)) return weaponRange > 0 ? weaponRange : RANGE_ATTACK_REACH;
+  if (isRangeAttackType(type) || isBowEquipped(client)) {
+    return weaponRange > 0 ? weaponRange : RANGE_ATTACK_REACH;
+  }
   if (equippedWeaponProp(client)?.kind3 === IK3_YOYO && weaponRange > 0) return Math.max(weaponRange, MELEE_ATTACK_REACH);
   return MELEE_ATTACK_REACH;
 }
@@ -2749,12 +2923,12 @@ function attackIntervalForType(type, client = null) {
   const speed = sourceAttackSpeedFactor(client);
   const base = Number.isFinite(AUTO_ATTACK_INTERVAL_MS) ? AUTO_ATTACK_INTERVAL_MS : ATTACK_ANIMATION_BASE_MS;
   const interval = Math.round(ATTACK_ANIMATION_BASE_MS / speed);
-  return clampInt(interval, isRangeAttackType(type) ? 520 : 560, base * 2);
+  return clampInt(interval, isProjectileAttackType(type) ? 520 : 560, base * 2);
 }
 
-function rangeDamageDelayForClient(client) {
+function projectileDamageDelayForClient(client, type = PACKET.RANGE_ATTACK) {
   return clampInt(
-    Math.round(attackIntervalForType(PACKET.RANGE_ATTACK, client) * 1.35),
+    Math.round(attackIntervalForType(type, client) * 1.35),
     1500,
     RANGE_SFX_FALLBACK_DAMAGE_MS
   );
@@ -2769,6 +2943,12 @@ function attackTargetNeedsApproach(client, targetId, type, source = "") {
 
 function rangeTargetWithinReach(client, target, grace = RANGE_ATTACK_DISTANCE_GRACE) {
   const reach = attackReachForType(client, PACKET.RANGE_ATTACK, "manual") + grace;
+  return horizontalDistanceSq(client.pos, target.pos) <= reach * reach;
+}
+
+function projectileTargetWithinReach(client, target, type = PACKET.RANGE_ATTACK, grace = RANGE_ATTACK_DISTANCE_GRACE) {
+  const effectiveGrace = isMagicAttackType(type) ? MAGIC_ATTACK_DISTANCE_GRACE : grace;
+  const reach = attackReachForType(client, type, "manual") + effectiveGrace;
   return horizontalDistanceSq(client.pos, target.pos) <= reach * reach;
 }
 
@@ -2827,6 +3007,43 @@ function calculatePhysicalAttackResult(client, target, skill = null, type = PACK
     MAX_GOLD
   );
   return { damage, flags: flagsBase | (critical ? AF_CRITICAL : 0), missed: false, critical };
+}
+
+function calculateMagicAttackResult(client, target, magicPower = 0, skill = null) {
+  if (!client.character) return { damage: MIN_PHYSICAL_DAMAGE, flags: AF_MAGIC };
+  normalizeCharacterProgress(client.character);
+  const bonus = totalCharacterBonuses(client);
+  const points = characterMaxPoints(client.character, bonus);
+  const weapon = weaponDamageRange(client);
+  const weaponRoll = randomInt(weapon.min, weapon.max);
+  const chargeLevel = clampInt(magicPower, 0, 4);
+  const chargeMultiplier = 1 + (chargeLevel * 0.22);
+  const skillBonus = totalCharacterSkillLevels(client.character) * 2;
+  const baseBeforeRate = (weaponRoll * 2.25)
+    + (points.int * 3.2)
+    + (points.level * 4)
+    + (bonus.attackPower ?? 0)
+    + skillBonus;
+  const base = baseBeforeRate * (1 + Math.max(0, bonus.attackPowerRate ?? 0) / 100);
+  const targetLevel = clampInt(target.level ?? moverProp(target.index)?.level ?? 1, 1, 255);
+  const levelFactor = clampNumber(1 + ((points.level - targetLevel) * 0.022), 0.7, 1.25);
+  const variance = 0.92 + Math.random() * 0.16;
+  const skillMod = skill ? skillDamageModifier(skill.skillId, skill.level) : { multiplier: 1, flat: 0 };
+  const missChance = clampNumber(0.04 + ((targetLevel - points.level) * 0.01), 0.01, 0.25);
+  if (Math.random() < missChance) {
+    return { damage: 0, flags: AF_MISS | AF_MAGIC, missed: true, critical: false };
+  }
+  const damage = clampInt(
+    Math.round(((base * skillMod.multiplier) + skillMod.flat) * chargeMultiplier * levelFactor * variance),
+    MIN_PHYSICAL_DAMAGE,
+    MAX_GOLD
+  );
+  return { damage, flags: AF_MAGIC, missed: false, critical: false };
+}
+
+function calculateAttackResult(client, target, skill = null, type = PACKET.MELEE_ATTACK, param2 = 0) {
+  if (isMagicAttackType(type)) return calculateMagicAttackResult(client, target, param2, skill);
+  return calculatePhysicalAttackResult(client, target, skill, type);
 }
 
 function calculatePhysicalDamage(client, target, skill = null) {
@@ -3388,7 +3605,7 @@ function writeTaskBarEntry(writer, character) {
     }
   }
   const queueEntries = queue.filter(Boolean);
-  const actionPoint = clampInt(character?.actionPoint ?? 0, 0, 100);
+  const actionPoint = clampInt(character?.actionPoint ?? ACTION_POINT_MAX, 0, ACTION_POINT_MAX);
 
   writer.u32(character.id).u16(SNAPSHOTTYPE_TASKBAR);
   writer.i32(appletEntries.length);
@@ -3650,6 +3867,16 @@ function broadcastWorldObjectDestPos(world, object, pos) {
   }
 }
 
+function broadcastWorldObjectSetDestObj(world, object, targetId, range = 0) {
+  for (const online of world.clients) {
+    ensureVisibilitySets(online);
+    if (!online.visibleObjectIds.has(object.id)) continue;
+    sendSnapshot(online, 1, (writer) => {
+      writeMoverSetDestObjEntry(writer, object.id, targetId, range);
+    });
+  }
+}
+
 function monsterWanderRadius(object) {
   if (isAmbientNpcMover(object)) return NPC_GUARD_WANDER_RADIUS;
   const rect = object.spawnRect;
@@ -3726,16 +3953,25 @@ function clearMonsterAggro(object) {
   if (!object) return;
   object.aggroTargetId = null;
   object.aggroAt = 0;
+  object.aiDestTargetId = null;
+  object.aiDestTargetSentAt = 0;
 }
 
 function markMonsterAggro(target, client) {
   if (!target || target.characterKey || !client?.playerId || !target.alive) return;
+  const now = Date.now();
+  const changedTarget = target.aggroTargetId !== client.playerId;
   target.aggroTargetId = client.playerId;
-  target.aggroAt = Date.now();
-  target.nextWanderAt = target.aggroAt + MONSTER_WANDER_MAX_DELAY_MS;
+  target.aggroAt = now;
+  target.nextWanderAt = now + MONSTER_WANDER_MAX_DELAY_MS;
+  if (changedTarget) {
+    target.aiDestTargetId = null;
+    target.aiDestTargetSentAt = 0;
+    target.nextAttackAt = Math.max(target.nextAttackAt ?? 0, now + MONSTER_AGGRO_FIRST_ATTACK_DELAY_MS);
+  }
 }
 
-function moveWorldObjectToward(world, object, targetPos, step, stopDistance = 0) {
+function moveWorldObjectToward(world, object, targetPos, step, stopDistance = 0, options = {}) {
   if (!world || !object?.pos || !targetPos) return false;
   const dx = finiteNumber(targetPos.x, object.pos.x) - object.pos.x;
   const dz = finiteNumber(targetPos.z, object.pos.z) - object.pos.z;
@@ -3752,7 +3988,7 @@ function moveWorldObjectToward(world, object, targetPos, step, stopDistance = 0)
   };
   object.angle = Math.atan2(dx, dz) * 180 / Math.PI;
   object.pos = dest;
-  broadcastWorldObjectDestPos(world, object, dest);
+  if (options.broadcast !== false) broadcastWorldObjectDestPos(world, object, dest);
   return true;
 }
 
@@ -3827,12 +4063,22 @@ function processMonsterAggro(world, object, now) {
 
   const attackReachSq = MONSTER_ATTACK_REACH * MONSTER_ATTACK_REACH;
   if (horizontalDistanceSq(object.pos, targetPos) <= attackReachSq) {
+    if (object.aiDestTargetId) {
+      object.aiDestTargetId = null;
+      object.aiDestTargetSentAt = 0;
+      broadcastWorldObjectDestPos(world, object, object.pos);
+    }
     applyMonsterAttack(world, object, targetClient, world.state, now);
     return true;
   }
 
   const chaseStop = Math.min(MONSTER_ATTACK_REACH * 0.85, MONSTER_CHASE_RANGE);
-  moveWorldObjectToward(world, object, targetPos, MONSTER_CHASE_STEP, chaseStop);
+  if (object.aiDestTargetId !== targetClient.playerId || now - (object.aiDestTargetSentAt ?? 0) > 3000) {
+    object.aiDestTargetId = targetClient.playerId;
+    object.aiDestTargetSentAt = now;
+    broadcastWorldObjectSetDestObj(world, object, targetClient.playerId, 0);
+  }
+  moveWorldObjectToward(world, object, targetPos, MONSTER_CHASE_STEP, chaseStop, { broadcast: false });
   return true;
 }
 
@@ -3924,6 +4170,9 @@ function removeClientFromWorld(client, state) {
   client.openShopItems = null;
   client.itemRecords = null;
   client.runtimeBuffs = null;
+  client.skillCooldowns = null;
+  client.pendingBlinkpool = null;
+  client.setTargetId = null;
   client.vitalPoints = null;
   client.syncedBonuses = null;
   client.sfxHits = null;
@@ -3955,6 +4204,10 @@ function sendJoinWithSnapshot(client, character, playerId, state) {
   client.lastDialogAt = new Map();
   client.lastDestLogAt = new Map();
   client.runtimeBuffs = new Map();
+  client.skillCooldowns = new Map();
+  client.pendingBlinkpool = null;
+  client.skillQueueRunId = 0;
+  client.setTargetId = null;
   client.syncedBonuses = emptyCharacterBonuses();
   client.sfxHits = new Map();
   client.consumedSfxHits = new Set();
@@ -3964,6 +4217,7 @@ function sendJoinWithSnapshot(client, character, playerId, state) {
   client.lastMoveAt = 0;
   client.lastPositionSaveAt = 0;
   client.itemRecords = character ? createItemRecords(character) : [];
+  if (character) initializeClientActionPoint(client, state);
   const worldObjects = character ? visibleWorldObjects(world, client) : [];
   const worldDrops = character ? visibleWorldDrops(world, client) : [];
   const otherPlayers = character ? onlinePlayerClients(world, client) : [];
@@ -4056,11 +4310,16 @@ function broadcastChat(client, text) {
   console.log(`[Cache] CHAT player=${client.character.name} text=${JSON.stringify(chat)}`);
 }
 
-function resolveGmItem(value) {
+function isEquipmentTestBypassCharacter(character) {
+  return character?.equipmentTestBypass === true;
+}
+
+function resolveGmItem(value, allowAnyKnownItem = false) {
   const token = String(value ?? "").trim().toLowerCase();
   if (!token) return 0;
   const numeric = Number.parseInt(token, 10);
   if (Number.isFinite(numeric) && SAFE_GM_ITEM_IDS.has(numeric)) return numeric;
+  if (allowAnyKnownItem && Number.isFinite(numeric) && ITEM_PROPS.has(numeric)) return numeric;
   return GM_ITEM_ALIASES.get(token) ?? 0;
 }
 
@@ -4078,7 +4337,7 @@ function monsterMaxHp(index) {
 
 function sendGmHelp(client) {
   sendText(client, "GM: /item <id|name> [count], /gold <amount>, /exp <amount>, /level <level>");
-  sendText(client, "GM: /spawn <id|aibatt|mushpang|burudeng> [count], /job <merc|acro|assist|mage>, /where, /respawn");
+  sendText(client, "GM: /spawn <id|aibatt|mushpang|burudeng> [count], /job <merc|acro|assist|mage>, /where, /respawn, /equiptest <on|off>");
 }
 
 function sendLevelUpState(client) {
@@ -4228,10 +4487,13 @@ function handleGmCommand(client, text, state) {
   }
 
   if (command === "item" || command === "give") {
-    const itemId = resolveGmItem(args[0]);
+    const itemId = resolveGmItem(args[0], isEquipmentTestBypassCharacter(client.character));
     const count = clampInt(Number.parseInt(args[1] ?? "1", 10), 1, 32767);
     if (!itemId) {
       sendText(client, "GM item usage: /item <id|lollipop|twinkle|sword|shield> [count].");
+      if (!isEquipmentTestBypassCharacter(client.character)) {
+        sendText(client, "Use /equiptest on with a test character to allow any known item id.");
+      }
       return true;
     }
     const result = addInventoryItem(client, itemId, count);
@@ -4271,6 +4533,18 @@ function handleGmCommand(client, text, state) {
     if (!option || !applyFirstJobChange(client, option, state)) {
       sendText(client, "GM job usage: /job <merc|acro|assist|mage>.");
     }
+    return true;
+  }
+
+  if (command === "equiptest") {
+    const mode = String(args[0] ?? "").toLowerCase();
+    if (!["on", "off", "1", "0", "true", "false"].includes(mode)) {
+      sendText(client, `GM equiptest: ${isEquipmentTestBypassCharacter(client.character) ? "on" : "off"}. Usage: /equiptest <on|off>.`);
+      return true;
+    }
+    client.character.equipmentTestBypass = mode === "on" || mode === "1" || mode === "true";
+    state.save();
+    sendText(client, `GM equiptest: ${client.character.equipmentTestBypass ? "on" : "off"}.`);
     return true;
   }
 
@@ -4379,10 +4653,17 @@ function npcDisplayName(object) {
   return String(object.characterKey ?? "NPC").replace(/^(MaFl|MaSa|MaDa|MaMa)_/, "").replace(/_/g, " ");
 }
 
+function npcHasMenu(object, menu, definition = npcDefinition(object)) {
+  return (definition?.menus ?? []).includes(menu);
+}
+
 function npcSourceRoleText(object, definition = npcDefinition(object)) {
   if (!definition) return "Dialog data is pending.";
   if (definition.hasTeleporter) return "I can teleport you to registered locations.";
   if (definition.hasNpcBuff) return "I can share helpful buffs with you.";
+  if (npcHasMenu(object, "MMI_BANKING", definition)) return "I provide bank services.";
+  if (npcHasMenu(object, "MMI_GUILDBANKING", definition)) return "I provide guild bank services.";
+  if (npcHasMenu(object, "MMI_MARKING", definition)) return "I can save your lodelight position.";
   if (definition.hasTrade) {
     if (definition.structure === "SRT_WEAPON") return "I sell weapons and combat equipment.";
     if (definition.structure === "SRT_SHIELD") return "I sell armor and defensive equipment.";
@@ -4402,8 +4683,12 @@ function npcDialogButtons(object, definition = npcDefinition(object)) {
     buttons.push({ label: "Get Buffed", key: "buff" });
   }
   for (const target of definition?.teleports ?? []) {
-    buttons.push({ label: `Teleport ${target.index + 1}`, key: `teleport_${target.index}` });
+    const label = TELEPORT_DESTINATION_LABELS[target.index] ?? `Teleport ${target.index + 1}`;
+    buttons.push({ label, key: `teleport_${target.index}` });
   }
+  if (npcHasMenu(object, "MMI_BANKING", definition)) buttons.push({ label: "Bank", key: "bank" });
+  if (npcHasMenu(object, "MMI_GUILDBANKING", definition)) buttons.push({ label: "Guild Bank", key: "guild_bank" });
+  if (npcHasMenu(object, "MMI_MARKING", definition)) buttons.push({ label: "Set Lodelight", key: "lodelight" });
   if (npcShopItems(object).length > 0 && (definition?.hasTrade || CHARACTER_VENDOR_SHOPS.has(object?.characterKey))) {
     buttons.push({ label: "Trade", key: "shop" });
   }
@@ -4604,6 +4889,18 @@ function handleNpcScriptDialog(client, objid, key, state) {
       sendNpcDialogExit(client);
       sendOpenShopWnd(client, objid);
     }
+    else if (key === "bank") {
+      sendNpcDialogExit(client);
+      openBankWindow(client);
+    }
+    else if (key === "guild_bank") {
+      sendNpcDialogExit(client);
+      sendText(client, "Guild bank services need guild data and are not available yet.");
+    }
+    else if (key === "lodelight") {
+      sendNpcDialogExit(client);
+      handleSetLodelight(client, state);
+    }
     else if (/^teleport_\d+$/.test(key)) {
       const index = Number.parseInt(key.slice("teleport_".length), 10);
       const target = teleporterTargetFor(object.characterKey, index);
@@ -4660,6 +4957,113 @@ function handleOpenShopRequest(client, reader) {
   return sendOpenShopWnd(client, objid);
 }
 
+function isFourDigitPass(value) {
+  return /^\d{4}$/.test(String(value ?? ""));
+}
+
+function characterBankPass(character) {
+  return isFourDigitPass(character?.bankPass) ? String(character.bankPass) : "0000";
+}
+
+function isNearNpcMenu(client, menu, range = NPC_BUFF_RANGE) {
+  if (!client?.worldObjects || !client.pos) return false;
+  const rangeSq = range * range;
+  for (const object of client.worldObjects.values()) {
+    if (!object?.characterKey) continue;
+    if (!npcHasMenu(object, menu)) continue;
+    if (horizontalDistanceSq(client.pos, object.pos) <= rangeSq) return true;
+  }
+  return false;
+}
+
+function sendBankWindow(client, mode, dwId = NULL_ID, itemId = 0) {
+  sendSnapshot(client, 1, (writer) => {
+    writer.u32(client.playerId).u16(SNAPSHOTTYPE_BANKWINDOW).i32(mode).u32(dwId).u32(itemId);
+  });
+}
+
+function sendChangeBankPass(client, mode, dwId = NULL_ID, itemId = 0) {
+  sendSnapshot(client, 1, (writer) => {
+    writer.u32(client.playerId).u16(SNAPSHOTTYPE_CHANGEBANKPASS).i32(mode).u32(dwId).u32(itemId);
+  });
+}
+
+function sendConfirmBankPass(client, mode, dwId = NULL_ID, itemId = 0) {
+  sendSnapshot(client, 1, (writer) => {
+    writer.u32(client.playerId).u16(SNAPSHOTTYPE_CONFIRMBANKPASS).i32(mode).u32(dwId).u32(itemId);
+  });
+}
+
+function openBankWindow(client, dwId = NULL_ID, itemId = 0) {
+  if (!client.character || !client.playerId) return false;
+  const pass = characterBankPass(client.character);
+  client.bankWindowOpen = true;
+  sendBankWindow(client, pass === "0000" ? 0 : 1, dwId, itemId);
+  console.log(`[Cache] BANK_WINDOW player=${client.character.name} mode=${pass === "0000" ? 0 : 1}`);
+  return true;
+}
+
+function handleOpenBankWindow(client, reader) {
+  if (!client.character || reader.remaining < 8) return false;
+  const dwId = reader.u32();
+  const itemId = reader.u32();
+  if (dwId === NULL_ID && !isNearNpcMenu(client, "MMI_BANKING")) {
+    sendText(client, "You need to be near a bank NPC.");
+    return false;
+  }
+  return openBankWindow(client, dwId, itemId);
+}
+
+function handleChangeBankPass(client, reader, state) {
+  if (!client.character) return false;
+  if (reader.remaining < 4) return false;
+  const lastPass = reader.string(10);
+  if (reader.remaining < 4) return false;
+  const newPass = reader.string(10);
+  if (reader.remaining < 8) return false;
+  const dwId = reader.u32();
+  const itemId = reader.u32();
+  const ok = lastPass === characterBankPass(client.character) && isFourDigitPass(newPass);
+  if (ok) {
+    client.character.bankPass = newPass;
+    state.save();
+  }
+  sendChangeBankPass(client, ok ? 1 : 0, dwId, itemId);
+  console.log(`[Cache] BANK_CHANGE_PASS player=${client.character.name} ok=${ok ? 1 : 0}`);
+  return ok;
+}
+
+function handleConfirmBank(client, reader) {
+  if (!client.character) return false;
+  if (reader.remaining < 4) return false;
+  const pass = reader.string(10);
+  if (reader.remaining < 8) return false;
+  const dwId = reader.u32();
+  const itemId = reader.u32();
+  const ok = pass === characterBankPass(client.character);
+  client.bankOpen = ok;
+  sendConfirmBankPass(client, ok ? 1 : 0, dwId, itemId);
+  console.log(`[Cache] BANK_CONFIRM player=${client.character.name} ok=${ok ? 1 : 0}`);
+  return ok;
+}
+
+function handleSetLodelight(client, state) {
+  if (!client.character || !client.pos) return false;
+  if (!isNearNpcMenu(client, "MMI_MARKING")) {
+    sendText(client, "You need to be near a lodelight NPC.");
+    return false;
+  }
+  client.character.markingWorldId = client.character.worldId ?? WORLD_MADRIGAL;
+  client.character.markingPos = { ...client.pos };
+  state.save();
+  sendText(client, "Lodelight position saved.");
+  console.log(
+    `[Cache] LODELIGHT player=${client.character.name} ` +
+    `pos=${client.pos.x},${client.pos.y},${client.pos.z}`
+  );
+  return true;
+}
+
 function teleportCharacter(client, target, state, source = "teleport") {
   if (!client.world || !client.character || !client.playerId || !target?.pos) return false;
   if ((target.worldId ?? WORLD_MADRIGAL) !== WORLD_MADRIGAL) {
@@ -4690,6 +5094,37 @@ function teleportCharacter(client, target, state, source = "teleport") {
     `target=${target.pos.x},${target.pos.y},${target.pos.z}`
   );
   return true;
+}
+
+function normalizeClientVector(pos) {
+  if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y) || !Number.isFinite(pos.z)) return null;
+  return {
+    x: finiteNumber(pos.x, 0),
+    y: finiteNumber(pos.y, 0),
+    z: finiteNumber(pos.z, 0)
+  };
+}
+
+function handleTeleSkill(client, reader, state) {
+  if (!client.world || !client.character || !client.playerId || reader.remaining < 12) return;
+  const pos = normalizeClientVector(reader.vector3());
+  if (!pos) return;
+
+  const pending = client.pendingBlinkpool;
+  client.pendingBlinkpool = null;
+  if (!pending || (pending.expiresAt ?? 0) < Date.now()) {
+    console.log(`[Cache] TELESKILL rejected player=${client.character.name} reason=no-pending-blinkpool`);
+    return;
+  }
+
+  const details = useSkillSlotForRequestDetails(client.character, SKILL_BLINKPOOL);
+  const level = clampInt(details?.slot?.level ?? 0, 0, MAX_SKILL_LEVEL);
+  if (!details || level <= 0) {
+    console.log(`[Cache] TELESKILL rejected player=${client.character.name} reason=no-blinkpool-skill`);
+    return;
+  }
+
+  teleportCharacter(client, { worldId: client.character.worldId ?? WORLD_MADRIGAL, pos }, state, "blinkpool");
 }
 
 function teleporterTargetFor(characterKey, index) {
@@ -4886,6 +5321,9 @@ function isItemJobAllowed(character, item) {
 function equipRequirementError(client, record, part) {
   const item = ITEM_PROPS.get(record.itemId);
   if (!item && itemEquipPart(record.itemId) === undefined) return "That item cannot be equipped.";
+  if (part === undefined || part === null || part < 0 || part >= MAX_HUMAN_PARTS) return "That item cannot be equipped.";
+  if (!itemCanEquipPart(record.itemId, part)) return "That item cannot be equipped there.";
+  if (isEquipmentTestBypassCharacter(client.character)) return "";
   if (item && item.requiredSex !== null && item.requiredSex !== client.character.sex) {
     return "Wrong sex for that equipment.";
   }
@@ -4894,8 +5332,6 @@ function equipRequirementError(client, record, part) {
     return `Need level ${requiredLevel} to equip that.`;
   }
   if (!isItemJobAllowed(client.character, item)) return "Wrong job for that equipment.";
-  if (part === undefined || part === null || part < 0 || part >= MAX_HUMAN_PARTS) return "That item cannot be equipped.";
-  if (!itemCanEquipPart(record.itemId, part)) return "That item cannot be equipped there.";
   return "";
 }
 
@@ -4964,9 +5400,24 @@ function writeMoverSetDestObjEntry(writer, actorId, objid, range) {
     .f32(range);
 }
 
+function writeSetTargetEntry(writer, targetId) {
+  writer
+    .u32(NULL_ID)
+    .u16(SNAPSHOTTYPE_SETTARGET)
+    .u32(targetId || NULL_ID);
+}
+
 function sendMoverSetDestObj(client, actorId, objid, range) {
   sendSnapshot(client, 1, (writer) => {
     writeMoverSetDestObjEntry(writer, actorId, objid, range);
+  });
+}
+
+function sendSetTarget(client, targetId) {
+  if (!client?.playerId || client.socket.destroyed) return;
+  client.setTargetId = targetId && targetId !== NULL_ID ? targetId : null;
+  sendSnapshot(client, 1, (writer) => {
+    writeSetTargetEntry(writer, targetId);
   });
 }
 
@@ -5209,6 +5660,13 @@ function writeMaxVitalPointEntries(writer, objid, character, bonus = null) {
 
 function writeSetGoldEntry(writer, objid, gold) {
   writeSetPointParamEntry(writer, objid, DST_GOLD, gold);
+}
+
+function writeSetActionPointEntry(writer, objid, actionPoint) {
+  writer
+    .u32(objid)
+    .u16(SNAPSHOTTYPE_SETACTIONPOINT)
+    .i32(clampInt(actionPoint, 0, ACTION_POINT_MAX));
 }
 
 function writeUseSkillEntry(writer, objid, skillId, level, targetId, useType, castingTime = 0) {
@@ -5672,12 +6130,18 @@ function handleDoUseSkillPoint(client, reader, state) {
 }
 
 function useSkillSlotForRequest(character, skillIndexOrId) {
+  return useSkillSlotForRequestDetails(character, skillIndexOrId)?.slot ?? null;
+}
+
+function useSkillSlotForRequestDetails(character, skillIndexOrId) {
   const slots = characterSkillSlots(character);
   const index = clampInt(skillIndexOrId, -1, MAX_SKILL_JOB);
   if (index >= 0 && index < MAX_SKILL_JOB && isValidSkillId(slots[index].skill)) {
-    return slots[index];
+    return { slot: slots[index], index };
   }
-  return slots.find((slot) => slot.skill === skillIndexOrId && isValidSkillId(slot.skill)) ?? null;
+  const foundIndex = slots.findIndex((slot) => slot.skill === skillIndexOrId && isValidSkillId(slot.skill));
+  if (foundIndex >= 0) return { slot: slots[foundIndex], index: foundIndex };
+  return null;
 }
 
 function sendClearUseSkill(client) {
@@ -5858,12 +6322,77 @@ function handleRemoveItemTaskBar(client, reader, state) {
 
 function handleActionPoint(client, reader, state) {
   if (!client.character || reader.remaining < 4) return;
-  client.character.actionPoint = clampInt(reader.i32(), 0, 100);
+  client.character.actionPoint = clampInt(reader.i32(), 0, ACTION_POINT_MAX);
+  client.actionPointUpdatedAt = Date.now();
   state.save();
+}
+
+function normalizeCharacterActionPoint(character) {
+  if (!character) return 0;
+  const value = clampInt(character.actionPoint ?? ACTION_POINT_MAX, 0, ACTION_POINT_MAX);
+  character.actionPoint = value;
+  return value;
+}
+
+function initializeClientActionPoint(client, state) {
+  if (!client.character) return;
+  const before = client.character.actionPoint;
+  normalizeCharacterActionPoint(client.character);
+  client.actionPointUpdatedAt = Date.now();
+  if (before !== client.character.actionPoint) state.save();
+}
+
+function refreshClientActionPoint(client, state) {
+  if (!client.character) return 0;
+  let value = normalizeCharacterActionPoint(client.character);
+  const now = Date.now();
+  const last = client.actionPointUpdatedAt ?? now;
+  if (value < ACTION_POINT_MAX && now - last >= ACTION_POINT_REGEN_INTERVAL_MS) {
+    const ticks = Math.floor((now - last) / ACTION_POINT_REGEN_INTERVAL_MS);
+    value = clampInt(value + (ticks * ACTION_POINT_REGEN_AMOUNT), 0, ACTION_POINT_MAX);
+    client.character.actionPoint = value;
+    client.actionPointUpdatedAt = last + (ticks * ACTION_POINT_REGEN_INTERVAL_MS);
+    state.save();
+  } else {
+    client.actionPointUpdatedAt = last;
+  }
+  return value;
+}
+
+function sendActionPoint(client) {
+  if (!client.character || !client.playerId || client.socket.destroyed) return;
+  sendSnapshot(client, 1, (writer) => {
+    writeSetActionPointEntry(writer, client.playerId, client.character.actionPoint ?? ACTION_POINT_MAX);
+  });
+}
+
+function addActionPoint(client, amount, state) {
+  if (!client?.character || amount <= 0) return false;
+  const current = refreshClientActionPoint(client, state);
+  const next = clampInt(current + amount, 0, ACTION_POINT_MAX);
+  if (next === current) return false;
+  client.character.actionPoint = next;
+  client.actionPointUpdatedAt = Date.now();
+  state.save();
+  sendActionPoint(client);
+  return true;
+}
+
+function consumeActionPointForQueueIndex(client, queueIndex, state) {
+  const cost = ACTION_SLOT_COSTS[queueIndex] ?? 0;
+  if (cost <= 0) return true;
+  const current = refreshClientActionPoint(client, state);
+  if (current < cost) return false;
+  client.character.actionPoint = clampInt(current - cost, 0, ACTION_POINT_MAX);
+  client.actionPointUpdatedAt = Date.now();
+  state.save();
+  sendActionPoint(client);
+  return true;
 }
 
 function sendEndSkillQueue(client) {
   if (!client.character || !client.playerId || client.socket.destroyed) return;
+  client.skillQueueRunId = (client.skillQueueRunId ?? 0) + 1;
   sendSnapshot(client, 1, (writer) => {
     writeEndSkillQueueEntry(writer, client.playerId);
   });
@@ -5873,16 +6402,47 @@ function skillPropFor(skillId) {
   return SKILL_PROPS.get(skillId) ?? null;
 }
 
+function isBlinkpoolSkillProp(prop) {
+  return prop?.id === SKILL_BLINKPOOL;
+}
+
 function isOffensiveSkillProp(prop) {
+  if (isBlinkpoolSkillProp(prop)) return false;
   return [
     "EXT_MELEEATK",
     "EXT_MELEEATKSHOT",
     "EXT_MAGICATK",
     "EXT_MAGICATKSHOT",
     "EXT_MAGICSHOT",
-    "EXT_MAGIC",
-    "EXT_MAGICATK"
+    "EXT_MAGIC"
   ].includes(prop?.exeTargetToken);
+}
+
+function isSkillProjectileProp(prop) {
+  // Source CCtrl::ShootSkill only treats these two as SFX projectiles.
+  return [
+    "EXT_MAGICATKSHOT",
+    "EXT_MAGICSHOT"
+  ].includes(prop?.exeTargetToken);
+}
+
+function skillDamagePacketType(prop) {
+  return prop?.kindToken === "KT_MAGIC" ? PACKET.MAGIC_ATTACK : PACKET.MELEE_ATTACK;
+}
+
+function skillDamageFlags(prop) {
+  return prop?.kindToken === "KT_MAGIC" ? AF_MAGICSKILL : AF_MELEESKILL;
+}
+
+function isSfxDamageFlags(flags) {
+  return (flags & (AF_RANGE | AF_MAGIC | AF_MELEESKILL | AF_MAGICSKILL)) !== 0;
+}
+
+function skillImpactDelayMs(skillId, level, prop = skillPropFor(skillId)) {
+  const addProp = skillAddPropFor(skillId, level);
+  const casting = clampInt(addProp?.castingTimeMs ?? 0, 0, MAX_GOLD);
+  const actionFrame = prop?.kindToken === "KT_MAGIC" ? 650 : 520;
+  return clampInt(casting + actionFrame, 250, SFX_DAMAGE_EXPIRE_MS);
 }
 
 function isDualWeaponEquipped(client) {
@@ -5922,13 +6482,185 @@ function skillRequirementError(client, prop) {
     }
   }
 
-  const requiredBulletKind3 = clampInt(prop.requiredBulletKind3 ?? -1, -1, MAX_GOLD);
-  if (requiredBulletKind3 >= 0) {
-    const bulletKind3 = equippedItemPropByPart(client, PARTS.BULLET)?.kind3 ?? -1;
-    if (bulletKind3 !== requiredBulletKind3) return "Wrong ammunition for that skill.";
-  }
+  const bulletError = bulletRequirementError(client, prop, "that skill");
+  if (bulletError) return bulletError;
 
   return "";
+}
+
+function reducedSkillCost(value, reductionRate) {
+  const cost = normalizeSkillCost(value);
+  if (cost === SKILL_FULL_RESOURCE_REQUIREMENT) return cost;
+  const rate = clampInt(reductionRate ?? 0, 0, 100);
+  return clampInt(cost - Math.floor((cost * rate) / 100), 0, MAX_GOLD);
+}
+
+function skillResourcePlan(client, prop, addProp) {
+  if (!prop || !addProp) {
+    return {
+      checkMp: 0,
+      checkFp: 0,
+      consumeMp: 0,
+      consumeFp: 0,
+      requireFullMpFp: false,
+      consumeAllMpFp: false
+    };
+  }
+
+  const bonus = totalCharacterBonuses(client);
+  const reqMp = reducedSkillCost(addProp.reqMp ?? 0, bonus.mpDecRate);
+  const reqFp = reducedSkillCost(addProp.reqFp ?? 0, bonus.fpDecRate);
+  const plan = {
+    checkMp: 0,
+    checkFp: 0,
+    consumeMp: 0,
+    consumeFp: 0,
+    requireFullMpFp: false,
+    consumeAllMpFp: false
+  };
+
+  if (prop.kindToken === "KT_SKILL") {
+    if (reqFp === SKILL_FULL_RESOURCE_REQUIREMENT) {
+      plan.requireFullMpFp = true;
+      plan.consumeAllMpFp = true;
+    } else {
+      plan.checkFp = reqFp;
+      plan.consumeFp = reqFp;
+      if (reqMp > 0) {
+        plan.checkMp = reqMp;
+        plan.consumeMp = reqMp;
+      }
+    }
+    return plan;
+  }
+
+  if (prop.kindToken === "KT_MAGIC") {
+    if (reqMp === SKILL_FULL_RESOURCE_REQUIREMENT) {
+      plan.requireFullMpFp = true;
+      plan.consumeAllMpFp = true;
+    } else {
+      plan.checkMp = reqMp;
+      plan.consumeMp = reqMp;
+      if (addProp.skillCount > 1 && plan.consumeMp > 0) {
+        plan.consumeMp = Math.floor(plan.consumeMp / addProp.skillCount);
+      }
+      if (reqFp > 0) {
+        plan.checkFp = reqFp;
+        plan.consumeFp = reqFp;
+      }
+    }
+  }
+
+  return plan;
+}
+
+function skillResourceError(client, prop, addProp) {
+  if (!client?.character || !prop || !addProp) return "";
+  const points = clientMaxVitalPoints(client);
+  const vitals = ensureClientVitalPoints(client, points);
+  const plan = skillResourcePlan(client, prop, addProp);
+
+  if (plan.requireFullMpFp) {
+    if (vitals.mp !== points.mp) return "Not enough MP.";
+    if (vitals.fp !== points.fp) return "Not enough FP.";
+    return "";
+  }
+
+  if (plan.checkMp > 0 && vitals.mp < plan.checkMp) return "Not enough MP.";
+  if (plan.checkFp > 0 && vitals.fp < plan.checkFp) return "Not enough FP.";
+  return "";
+}
+
+function skillCooldownKey(skillIndex, prop = null) {
+  return skillIndex >= 0 ? `idx:${skillIndex}` : `skill:${prop?.id ?? 0}`;
+}
+
+function skillCooldownRemainingMs(client, skillIndex, prop = null) {
+  const cooldowns = client?.skillCooldowns;
+  if (!cooldowns) return 0;
+  const expiresAt = cooldowns.get(skillCooldownKey(skillIndex, prop)) ?? 0;
+  if (!expiresAt) return 0;
+  const remain = expiresAt - Date.now();
+  if (remain <= 0) {
+    cooldowns.delete(skillCooldownKey(skillIndex, prop));
+    return 0;
+  }
+  return remain;
+}
+
+function skillCooldownError(client, skillIndex, prop) {
+  const remain = skillCooldownRemainingMs(client, skillIndex, prop);
+  return remain > 0 ? "Skill is not ready yet." : "";
+}
+
+function sendCurrentVitalPoints(client) {
+  if (!client?.character || !client.playerId || client.socket.destroyed) return;
+  const bonus = totalCharacterBonuses(client);
+  const points = clientMaxVitalPoints(client, bonus);
+  ensureClientVitalPoints(client, points);
+  sendSnapshot(client, 3, (writer) => {
+    writeVitalPointEntries(writer, client.playerId, client.character, bonus, client.vitalPoints, points);
+  });
+}
+
+function consumeWandChargeMp(client, weaponProp, state) {
+  if (!client?.character || !weaponProp) return false;
+  const bonus = totalCharacterBonuses(client);
+  const points = clientMaxVitalPoints(client, bonus);
+  const vitals = ensureClientVitalPoints(client, points);
+  const reqMp = reducedSkillCost(weaponProp.reqMp ?? 0, bonus.mpDecRate);
+  if (reqMp <= 0) return false;
+
+  vitals.mp = clampInt(vitals.mp - reqMp, 0, points.mp);
+  persistClientVitalPoints(client);
+  state.save();
+  sendCurrentVitalPoints(client);
+  return true;
+}
+
+function commitSkillResourceAndCooldown(client, skillIndex, prop, addProp, state) {
+  if (!client?.character || !prop || !addProp) return;
+
+  const points = clientMaxVitalPoints(client);
+  const vitals = ensureClientVitalPoints(client, points);
+  const before = { ...vitals };
+  const plan = skillResourcePlan(client, prop, addProp);
+
+  if (plan.consumeAllMpFp) {
+    vitals.mp = 0;
+    vitals.fp = 0;
+  } else {
+    if (plan.consumeMp > 0) vitals.mp = clampInt(vitals.mp - plan.consumeMp, 0, points.mp);
+    if (plan.consumeFp > 0) vitals.fp = clampInt(vitals.fp - plan.consumeFp, 0, points.fp);
+  }
+
+  if (vitals.hp !== before.hp || vitals.mp !== before.mp || vitals.fp !== before.fp) {
+    persistClientVitalPoints(client);
+    state.save();
+    sendCurrentVitalPoints(client);
+  }
+
+  if (propNeedsEquippedBullet(prop)) consumeEquippedBullet(client, state, 1);
+
+  const cooldownMs = clampInt(addProp.cooldownMs ?? prop.skillReadyTimeMs ?? 0, 0, MAX_GOLD);
+  if (cooldownMs > 0) {
+    if (!client.skillCooldowns) client.skillCooldowns = new Map();
+    client.skillCooldowns.set(skillCooldownKey(skillIndex, prop), Date.now() + cooldownMs);
+  }
+}
+
+function armBlinkpoolTeleport(client, skillIndex, level) {
+  if (!client?.character || !isValidSkillId(SKILL_BLINKPOOL)) return;
+  client.pendingBlinkpool = {
+    skillIndex,
+    level: clampInt(level, 1, MAX_SKILL_LEVEL),
+    expiresAt: Date.now() + BLINKPOOL_TELEPORT_WINDOW_MS
+  };
+}
+
+function beginBlinkpoolSkill(client, skillIndex, level, prop, addProp, state) {
+  commitSkillResourceAndCooldown(client, skillIndex, prop, addProp, state);
+  armBlinkpoolTeleport(client, skillIndex, level);
 }
 
 function isAreaSkillProp(prop) {
@@ -5950,7 +6682,25 @@ function skillUseTargetId(client, targetId, prop) {
   return targetId;
 }
 
-function sourceCastingTimeForSkillUse(skillId, level, useType) {
+function queueCastingTimeForClient(client) {
+  if (!client?.character) return 0;
+  const queue = characterSkillQueueSlots(client.character);
+  const slots = characterSkillSlots(client.character);
+  let totalCastingMs = 0;
+
+  for (const entry of queue) {
+    if (!entry) continue;
+    const slot = slots[entry.id];
+    const level = clampInt(slot?.level ?? 0, 0, MAX_SKILL_LEVEL);
+    if (!slot || !isValidSkillId(slot.skill) || level <= 0) continue;
+    totalCastingMs += clampInt(skillAddPropFor(slot.skill, level)?.castingTimeMs ?? 0, 0, MAX_GOLD);
+  }
+
+  const worldFramesPerSecond = 15;
+  return clampInt(Math.floor(((totalCastingMs * 0.7) / 1000) * worldFramesPerSecond), 0, MAX_GOLD);
+}
+
+function sourceCastingTimeForSkillUse(skillId, level, useType, client = null) {
   const prop = skillPropFor(skillId);
   if (!prop) return 0;
 
@@ -5959,13 +6709,13 @@ function sourceCastingTimeForSkillUse(skillId, level, useType) {
   if (prop.kindToken === "KT_SKILL") return 1;
 
   if (prop.kindToken !== "KT_MAGIC") return 0;
+  if (useType === SUT_QUEUESTART) return queueCastingTimeForClient(client);
   if (useType === SUT_QUEUEING) return 0;
 
   const addProp = skillAddPropFor(skillId, level);
   const castingMs = addProp?.castingTimeMs ?? prop.skillReadyTimeMs ?? 0;
   const worldFramesPerSecond = 15;
-  const queueScale = useType === SUT_QUEUESTART ? 0.7 : 1;
-  return clampInt(Math.floor((castingMs * queueScale / 1000) * worldFramesPerSecond), 0, MAX_GOLD);
+  return clampInt(Math.floor((castingMs / 1000) * worldFramesPerSecond), 0, MAX_GOLD);
 }
 
 function skillRangeFor(skillId, level, fallback = 4) {
@@ -6019,7 +6769,46 @@ function skillAreaTargetIds(client, targetId, prop, level) {
   return [];
 }
 
-function scheduleSkillMonsterDamage(client, targetId, slot, level, state, delayMs = SKILL_DAMAGE_DELAY_MS) {
+function queueSkillProjectileDamage(client, targetId, slot, level, state) {
+  const prop = skillPropFor(slot.skill);
+  if (!client.world || !client.playerId || client.socket.destroyed || !prop) return false;
+  const target = client.world.objects?.get(targetId);
+  if (!target || target.characterKey || !target.alive) return false;
+  if (!canAttackClaimedMonster(client, target, "skill")) return false;
+
+  const attackType = skillDamagePacketType(prop);
+  const key = pendingRangeDamageKey(0, targetId, `skill:${slot.skill}`);
+  clearPendingRangeDamage(client, key);
+  const timer = setTimeout(() => {
+    expirePendingRangeDamage(client, key);
+  }, SFX_DAMAGE_EXPIRE_MS);
+  timer.unref?.();
+  if (!client.pendingRangeDamages) client.pendingRangeDamages = new Map();
+  client.pendingRangeDamages.set(key, {
+    targetId,
+    attackType,
+    attackMsg: slot.skill,
+    param2: isMagicAttackType(attackType) ? level : 0,
+    itemId: 0,
+    idSfxHit: 0,
+    state,
+    source: "skill-shot",
+    skill: { skillId: slot.skill, level },
+    damageFlags: skillDamageFlags(prop),
+    createdAt: Date.now(),
+    delayMs: SFX_DAMAGE_EXPIRE_MS,
+    timer
+  });
+  return true;
+}
+
+function scheduleSkillMonsterDamage(client, targetId, slot, level, state, delayMs = null) {
+  const prop = skillPropFor(slot.skill);
+  if (!client.world || !prop) return false;
+  const target = client.world.objects?.get(targetId);
+  if (!target || target.characterKey || !target.alive) return false;
+  const attackType = skillDamagePacketType(prop);
+  const impactDelayMs = delayMs ?? skillImpactDelayMs(slot.skill, level, prop);
   const timer = setTimeout(() => {
     if (!client.world || !client.character || !client.playerId || client.socket.destroyed) return;
     const target = client.world.objects?.get(targetId);
@@ -6028,19 +6817,29 @@ function scheduleSkillMonsterDamage(client, targetId, slot, level, state, delayM
       client,
       targetId,
       slot.skill,
-      PACKET.MELEE_ATTACK,
+      attackType,
       "skill",
       state,
+      isMagicAttackType(attackType) ? level : 0,
       0,
-      0,
-      { skillId: slot.skill, level }
+      { skillId: slot.skill, level },
+      { damageFlags: skillDamageFlags(prop) }
     );
-  }, Math.max(120, delayMs));
+  }, Math.max(120, impactDelayMs));
   timer.unref?.();
+  return true;
 }
 
-function scheduleOffensiveSkillDamage(client, targetId, slot, level, state, delayMs = SKILL_DAMAGE_DELAY_MS) {
+function scheduleOffensiveSkillDamage(client, targetId, slot, level, state, delayMs = null) {
   const prop = skillPropFor(slot.skill);
+  if (!client.world || !prop) return false;
+  if (isSkillProjectileProp(prop)) return queueSkillProjectileDamage(client, targetId, slot, level, state);
+  if (!isAreaSkillProp(prop) && !isLineSkillProp(prop)) {
+    const target = client.world.objects?.get(targetId);
+    if (!target || target.characterKey || !target.alive) return false;
+  }
+  const attackType = skillDamagePacketType(prop);
+  const impactDelayMs = delayMs ?? skillImpactDelayMs(slot.skill, level, prop);
   const timer = setTimeout(() => {
     if (!client.world || !client.character || !client.playerId || client.socket.destroyed) return;
     const targetIds = skillAreaTargetIds(client, targetId, prop, level);
@@ -6050,20 +6849,21 @@ function scheduleOffensiveSkillDamage(client, targetId, slot, level, state, dela
         client,
         monsterId,
         slot.skill,
-        PACKET.MELEE_ATTACK,
+        attackType,
         "skill",
         state,
-        0,
+        isMagicAttackType(attackType) ? level : 0,
         0,
         { skillId: slot.skill, level },
-        { skipAttackMotion: true }
+        { skipAttackMotion: true, damageFlags: skillDamageFlags(prop) }
       );
     }
-  }, Math.max(120, delayMs));
+  }, Math.max(120, impactDelayMs));
   timer.unref?.();
+  return true;
 }
 
-function applyQueuedSkillResult(client, targetId, slot, level, state) {
+function applyQueuedSkillResult(client, targetId, slot, level, state, skillIndex = -1) {
   if (!client.world || !client.character || !client.playerId || client.socket.destroyed) return false;
 
   const skillProp = skillPropFor(slot.skill);
@@ -6078,18 +6878,40 @@ function applyQueuedSkillResult(client, targetId, slot, level, state) {
     );
     return false;
   }
+  const skillAddProp = skillAddPropFor(slot.skill, level);
+  const cooldownError = skillCooldownError(client, skillIndex, skillProp);
+  const resourceError = skillResourceError(client, skillProp, skillAddProp);
+  if (cooldownError || resourceError) {
+    const reason = cooldownError || resourceError;
+    sendClearUseSkill(client);
+    sendText(client, reason);
+    console.log(
+      `[Cache] USESKILL blocked player=${client.character.name} skill=${slot.skill} lv=${level} ` +
+      `target=${targetId} reason=${reason}`
+    );
+    return false;
+  }
+
   const packetTargetId = skillUseTargetId(client, targetId, skillProp);
-  const castingTime = sourceCastingTimeForSkillUse(slot.skill, level, SUT_QUEUEING);
+  const castingTime = sourceCastingTimeForSkillUse(slot.skill, level, SUT_QUEUEING, client);
   broadcastToWorld(client.world, null, 1, (writer) => {
     writeUseSkillEntry(writer, client.playerId, slot.skill, level, packetTargetId, SUT_QUEUEING, castingTime);
   });
 
-  if (isOffensiveSkillProp(skillProp)) {
-    scheduleOffensiveSkillDamage(client, targetId, slot, level, state);
+  if (isBlinkpoolSkillProp(skillProp)) {
+    beginBlinkpoolSkill(client, skillIndex, level, skillProp, skillAddProp, state);
     return true;
   }
 
-  const skillAddProp = skillAddPropFor(slot.skill, level);
+  if (isOffensiveSkillProp(skillProp)) {
+    if (!scheduleOffensiveSkillDamage(client, targetId, slot, level, state)) {
+      sendClearUseSkill(client);
+      return false;
+    }
+    commitSkillResourceAndCooldown(client, skillIndex, skillProp, skillAddProp, state);
+    return true;
+  }
+
   const targetClient = skillTargetClient(client, targetId);
   if (targetClient && skillAddProp) {
     const hasTimedBuff = skillAddProp.durationMs > 0;
@@ -6119,19 +6941,25 @@ function applyQueuedSkillResult(client, targetId, slot, level, state) {
         state.save();
       }
     }
+    commitSkillResourceAndCooldown(client, skillIndex, skillProp, skillAddProp, state);
     return true;
   }
 
   const target = client.world.objects.get(targetId);
   if (target && !target.characterKey) {
-    scheduleSkillMonsterDamage(client, targetId, slot, level, state, SKILL_DAMAGE_DELAY_MS);
-    return true;
+    if (scheduleSkillMonsterDamage(client, targetId, slot, level, state)) {
+      commitSkillResourceAndCooldown(client, skillIndex, skillProp, skillAddProp, state);
+      return true;
+    }
+    sendClearUseSkill(client);
+    return false;
   }
 
   if (targetId === client.playerId || client.world.players.has(targetId)) {
     broadcastToWorld(client.world, null, 1, (writer) => {
       writeDoApplyUseSkillEntry(writer, client.playerId, targetId, slot.skill, level);
     });
+    commitSkillResourceAndCooldown(client, skillIndex, skillProp, skillAddProp, state);
     return true;
   }
 
@@ -6142,26 +6970,59 @@ function scheduleSkillQueueContinuation(client, targetId, state) {
   if (!client.character || !client.playerId) return;
 
   const queue = characterSkillQueueSlots(client.character);
-  const stepMs = 900;
-  let steps = 0;
+  const slots = characterSkillSlots(client.character);
+  const runId = (client.skillQueueRunId ?? 0) + 1;
+  client.skillQueueRunId = runId;
+  const queuedStepMs = (slot, level) => {
+    const combo = skillAddPropFor(slot?.skill, level)?.comboSkillTimeMs ?? 0;
+    return clampInt(combo > 0 ? combo : 600, 250, 3000);
+  };
+  const firstSlot = slots[queue[0]?.id ?? -1];
+  const firstLevel = clampInt(firstSlot?.level ?? 0, 0, MAX_SKILL_LEVEL);
+  let delayMs = firstSlot && isValidSkillId(firstSlot.skill) && firstLevel > 0
+    ? queuedStepMs(firstSlot, firstLevel)
+    : 600;
+  const queueTargetId = () => {
+    // Source UserTaskBar::SetNextSkill uses CUser::m_idSetTarget for each queued step.
+    const current = client.setTargetId;
+    return current && current !== NULL_ID ? current : targetId;
+  };
 
-  for (let index = 1; index < MAX_SLOT_QUEUE; index += 1) {
+  const scheduleNext = (index, waitMs) => {
     const entry = queue[index];
-    if (!entry) break;
+    if (!entry) {
+      setTimeout(() => {
+        if (client.skillQueueRunId === runId) sendEndSkillQueue(client);
+      }, Math.max(0, waitMs));
+      return;
+    }
 
-    const slot = characterSkillSlots(client.character)[entry.id];
+    const slot = slots[entry.id];
     const level = clampInt(slot?.level ?? 0, 0, MAX_SKILL_LEVEL);
-    if (!slot || !isValidSkillId(slot.skill) || level <= 0) break;
+    if (!slot || !isValidSkillId(slot.skill) || level <= 0) {
+      setTimeout(() => {
+        if (client.skillQueueRunId === runId) sendEndSkillQueue(client);
+      }, Math.max(0, waitMs));
+      return;
+    }
 
-    steps += 1;
     setTimeout(() => {
-      applyQueuedSkillResult(client, targetId, slot, level, state);
-    }, stepMs * steps);
-  }
+      if (client.skillQueueRunId !== runId) return;
+      if (!consumeActionPointForQueueIndex(client, index, state)) {
+        sendEndSkillQueue(client);
+        return;
+      }
 
-  setTimeout(() => {
-    sendEndSkillQueue(client);
-  }, stepMs * (steps + 1));
+      const success = applyQueuedSkillResult(client, queueTargetId(), slot, level, state, entry.id);
+      if (!success) {
+        scheduleNext(index + 1, 0);
+        return;
+      }
+      scheduleNext(index + 1, queuedStepMs(slot, level));
+    }, Math.max(0, waitMs));
+  };
+
+  scheduleNext(1, delayMs);
 }
 
 function handleUseSkill(client, reader, state) {
@@ -6173,7 +7034,9 @@ function handleUseSkill(client, reader, state) {
   const useType = reader.i32();
   const bControl = reader.remaining >= 4 ? reader.i32() : 0;
   const shouldContinueQueue = useType === SUT_QUEUESTART;
-  const slot = useSkillSlotForRequest(client.character, wId);
+  const skillDetails = useSkillSlotForRequestDetails(client.character, wId);
+  const slot = skillDetails?.slot ?? null;
+  const skillIndex = skillDetails?.index ?? -1;
   const level = clampInt(slot?.level ?? 0, 0, MAX_SKILL_LEVEL);
 
   if (!slot || level <= 0) {
@@ -6199,14 +7062,48 @@ function handleUseSkill(client, reader, state) {
     );
     return;
   }
+  const skillAddProp = skillAddPropFor(slot.skill, level);
+  const cooldownError = skillCooldownError(client, skillIndex, skillProp);
+  const resourceError = skillResourceError(client, skillProp, skillAddProp);
+  if (cooldownError || resourceError) {
+    const reason = cooldownError || resourceError;
+    sendClearUseSkill(client);
+    if (shouldContinueQueue) sendEndSkillQueue(client);
+    sendText(client, reason);
+    console.log(
+      `[Cache] USESKILL blocked player=${client.character.name} type=${wType} id=${wId} ` +
+      `skill=${slot.skill} lv=${level} target=${targetId} reason=${reason}`
+    );
+    return;
+  }
+
   const packetTargetId = skillUseTargetId(client, targetId, skillProp);
-  const castingTime = sourceCastingTimeForSkillUse(slot.skill, level, useType);
+  const castingTime = sourceCastingTimeForSkillUse(slot.skill, level, useType, client);
   broadcastToWorld(client.world, null, 1, (writer) => {
     writeUseSkillEntry(writer, client.playerId, slot.skill, level, packetTargetId, useType, castingTime);
   });
 
+  if (isBlinkpoolSkillProp(skillProp)) {
+    beginBlinkpoolSkill(client, skillIndex, level, skillProp, skillAddProp, state);
+    console.log(
+      `[Cache] USESKILL_BLINKPOOL player=${client.character.name} type=${wType} id=${wId} ` +
+      `skill=${slot.skill} lv=${level} target=${targetId} useType=${useType} cast=${castingTime}`
+    );
+    if (shouldContinueQueue) scheduleSkillQueueContinuation(client, targetId, state);
+    return;
+  }
+
   if (isOffensiveSkillProp(skillProp)) {
-    scheduleOffensiveSkillDamage(client, targetId, slot, level, state);
+    if (!scheduleOffensiveSkillDamage(client, targetId, slot, level, state)) {
+      sendClearUseSkill(client);
+      if (shouldContinueQueue) sendEndSkillQueue(client);
+      console.log(
+        `[Cache] USESKILL rejected-target player=${client.character.name} type=${wType} id=${wId} ` +
+        `skill=${slot.skill} lv=${level} target=${targetId}`
+      );
+      return;
+    }
+    commitSkillResourceAndCooldown(client, skillIndex, skillProp, skillAddProp, state);
     console.log(
       `[Cache] USESKILL player=${client.character.name} type=${wType} id=${wId} ` +
       `skill=${slot.skill} lv=${level} target=${targetId} packetTarget=${packetTargetId} ` +
@@ -6216,7 +7113,6 @@ function handleUseSkill(client, reader, state) {
     return;
   }
 
-  const skillAddProp = skillAddPropFor(slot.skill, level);
   const targetClient = skillTargetClient(client, targetId);
   if (targetClient && skillAddProp) {
     const resolvedTargetId = targetClient.playerId;
@@ -6252,6 +7148,7 @@ function handleUseSkill(client, reader, state) {
       });
     }
 
+    commitSkillResourceAndCooldown(client, skillIndex, skillProp, skillAddProp, state);
     console.log(
       `[Cache] USESKILL player=${client.character.name} type=${wType} id=${wId} ` +
       `skill=${slot.skill} lv=${level} target=${targetId} useType=${useType} control=${bControl} ` +
@@ -6263,11 +7160,18 @@ function handleUseSkill(client, reader, state) {
 
   const target = client.world.objects.get(targetId);
   if (target && !target.characterKey) {
-    scheduleSkillMonsterDamage(client, targetId, slot, level, state, SKILL_DAMAGE_DELAY_MS);
+    if (scheduleSkillMonsterDamage(client, targetId, slot, level, state)) {
+      commitSkillResourceAndCooldown(client, skillIndex, skillProp, skillAddProp, state);
+    } else {
+      sendClearUseSkill(client);
+      if (shouldContinueQueue) sendEndSkillQueue(client);
+      return;
+    }
   } else if (targetId === client.playerId || client.world.players.has(targetId)) {
     broadcastToWorld(client.world, null, 1, (writer) => {
       writeDoApplyUseSkillEntry(writer, client.playerId, targetId, slot.skill, level);
     });
+    commitSkillResourceAndCooldown(client, skillIndex, skillProp, skillAddProp, state);
   }
 
   console.log(
@@ -6415,13 +7319,29 @@ function stopAutoAttack(client) {
   releasePlayerMonsterClaim(client.world, client.playerId, targetId);
 }
 
+function shouldKeepAutoAttackForMovement(client, pos = null, previousPos = null) {
+  if (!client.attackTargetId || !pos || !previousPos) return false;
+  const target = client.world?.objects?.get(client.attackTargetId);
+  if (!target || target.characterKey || !target.alive) return false;
+
+  const attackType = client.attackType ?? PACKET.MELEE_ATTACK;
+  const reach = attackReachForType(client, attackType, isRangeAttackType(attackType) ? "auto" : "");
+  const prevDistance = Math.sqrt(horizontalDistanceSq(previousPos, target.pos));
+  const nextDistance = Math.sqrt(horizontalDistanceSq(pos, target.pos));
+  const movedDistance = Math.sqrt(horizontalDistanceSq(previousPos, pos));
+
+  if (client.attackWaitForRange && nextDistance <= prevDistance + 0.35) return true;
+  return movedDistance <= 2.0 && prevDistance <= reach + 2.0 && nextDistance <= reach + 2.5;
+}
+
 function stopAutoAttackForNewIntent(client, objid = NULL_ID, pos = null, previousPos = null) {
   if (!client.attackTargetId) return;
   if (objid === client.attackTargetId) return;
-  if ((objid === NULL_ID || objid === 0) && isRangeAttackType(client.attackType)) {
+  if ((objid === NULL_ID || objid === 0) && isProjectileAttackType(client.attackType)) {
     const movedFar = pos && previousPos ? horizontalDistanceSq(previousPos, pos) > 1.0 : false;
     if (!movedFar) return;
   }
+  if ((objid === NULL_ID || objid === 0) && shouldKeepAutoAttackForMovement(client, pos, previousPos)) return;
   stopAutoAttack(client);
 }
 
@@ -6446,7 +7366,9 @@ function releasePlayerMonsterClaim(world, playerId, targetId) {
 }
 
 function writeMoverAttackEntry(writer, actorId, targetId, attackMsg, type, param2, param3, idSfxHit = 0) {
-  const snapshotType = isRangeAttackType(type)
+  const snapshotType = isMagicAttackType(type)
+    ? SNAPSHOTTYPE_MAGIC_ATTACK
+    : isRangeAttackType(type)
     ? SNAPSHOTTYPE_RANGE_ATTACK
     : type === PACKET.MELEE_ATTACK2
     ? SNAPSHOTTYPE_MELEE_ATTACK2
@@ -6455,9 +7377,14 @@ function writeMoverAttackEntry(writer, actorId, targetId, attackMsg, type, param
     .u32(actorId)
     .u16(snapshotType)
     .u32(attackMsg)
-    .u32(targetId)
-    .i32(param2)
-    .i32(isRangeAttackType(type) ? 0 : param3);
+    .u32(targetId);
+  if (isMagicAttackType(type)) {
+    writer.i32(0).i32(0).i32(param2).i32(idSfxHit);
+  } else {
+    writer
+      .i32(param2)
+      .i32(isRangeAttackType(type) ? 0 : param3);
+  }
   if (isRangeAttackType(type)) writer.i32(idSfxHit);
 }
 
@@ -6638,7 +7565,7 @@ function applyAttackDamage(
   }
 
   const reach = attackReachForType(client, type, source);
-  if (source === "auto" && !isRangeAttackType(type) && horizontalDistanceSq(client.pos, target.pos) > reach * reach) {
+  if (source === "auto" && !isProjectileAttackType(type) && horizontalDistanceSq(client.pos, target.pos) > reach * reach) {
     return false;
   }
 
@@ -6647,14 +7574,18 @@ function applyAttackDamage(
   }
 
   markMonsterAggro(target, client);
+  processMonsterAggro(client.world, target, Date.now());
 
-  const attackResult = calculatePhysicalAttackResult(client, target, skill, type);
+  const attackResult = calculateAttackResult(client, target, skill, type, param2);
   const damage = attackResult.missed ? 0 : Math.min(attackResult.damage, target.hp);
+  const damageFlags = Number.isFinite(options.damageFlags)
+    ? ((attackResult.missed ? AF_MISS : options.damageFlags) | (attackResult.critical ? AF_CRITICAL : 0))
+    : attackResult.flags;
   client.lastAttackDamageAt = Date.now();
   if (
     source === "manual"
     || source === "skill"
-    || (source === "range-hit" && options.countAsManual !== false)
+    || ((source === "range-hit" || source === "magic-hit") && options.countAsManual !== false)
   ) {
     client.lastManualAttackAt = client.lastAttackDamageAt;
   }
@@ -6683,7 +7614,7 @@ function applyAttackDamage(
         .u16(SNAPSHOTTYPE_DAMAGE)
         .u32(client.playerId)
         .u32(damage)
-        .u32(attackResult.flags);
+        .u32(damageFlags);
 
       if (died) {
         writer
@@ -6697,8 +7628,8 @@ function applyAttackDamage(
 
   if (LOG_COMBAT_EVENTS) {
     console.log(
-      `[Cache] ${type === PACKET.MELEE_ATTACK2 ? "MELEE_ATTACK2" : type === PACKET.RANGE_ATTACK ? "RANGE_ATTACK" : "MELEE_ATTACK"} ` +
-      `${source} target=${targetId} damage=${damage} flags=${hex32(attackResult.flags)} hp=${target.hp}` +
+      `[Cache] ${attackTypeLabel(type)} ` +
+      `${source} target=${targetId} damage=${damage} flags=${hex32(damageFlags)} hp=${target.hp}` +
       (skill ? ` skill=${skill.skillId} lv=${skill.level}` : "")
     );
   }
@@ -6735,6 +7666,19 @@ function clearPendingRangeDamage(client, key) {
   return pending;
 }
 
+function expirePendingRangeDamage(client, key) {
+  const pending = clearPendingRangeDamage(client, key);
+  if (!pending) return null;
+  if (pending.idSfxHit > 0) client.sfxHits?.delete(pending.idSfxHit);
+  if (LOG_COMBAT_EVENTS) {
+    console.log(
+      `[Cache] ${attackTypeLabel(pending.attackType ?? PACKET.RANGE_ATTACK)} ` +
+      `sfx-expire target=${pending.targetId} sfx=${pending.idSfxHit ?? 0}`
+    );
+  }
+  return pending;
+}
+
 function clearPendingRangeDamagesForTarget(client, targetId) {
   if (!client.pendingRangeDamages || !targetId) return;
   for (const [key, pending] of client.pendingRangeDamages.entries()) {
@@ -6760,17 +7704,23 @@ function applyPendingRangeDamage(client, key) {
     client.sfxHits?.delete(pending.idSfxHit);
     client.consumedSfxHits?.add(pending.idSfxHit);
   }
+  const attackType = pending.attackType ?? PACKET.RANGE_ATTACK;
   const applied = applyAttackDamage(
     client,
     pending.targetId,
     pending.attackMsg,
-    PACKET.RANGE_ATTACK,
-    "range-hit",
+    attackType,
+    pending.skill ? "skill" : (isMagicAttackType(attackType) ? "magic-hit" : "range-hit"),
     pending.state,
-    pending.itemId,
+    pending.param2 ?? pending.itemId ?? 0,
     0,
     pending.skill,
-    { skipAttackMotion: true, idSfxHit: pending.idSfxHit, countAsManual: pending.source !== "auto" }
+    {
+      skipAttackMotion: true,
+      idSfxHit: pending.idSfxHit,
+      countAsManual: pending.source !== "auto",
+      damageFlags: pending.damageFlags
+    }
   );
   if (applied !== false) {
     if (!client.recentRangeDamageByTarget) client.recentRangeDamageByTarget = new Map();
@@ -6789,10 +7739,12 @@ function attachSfxIdToPendingRangeDamage(client, idSfxHit, targetId) {
   clearPendingRangeDamage(client, newKey);
   found.pending.idSfxHit = idSfxHit;
   found.pending.createdAt = Date.now();
-  const delay = RANGE_SFX_FALLBACK_DAMAGE_MS;
+  const waitForClientHit = isMagicAttackType(found.pending.attackType) || !!found.pending.skill;
+  const delay = waitForClientHit ? SFX_DAMAGE_EXPIRE_MS : RANGE_SFX_FALLBACK_DAMAGE_MS;
   found.pending.delayMs = delay;
   found.pending.timer = setTimeout(() => {
-    applyPendingRangeDamage(client, newKey);
+    if (waitForClientHit) expirePendingRangeDamage(client, newKey);
+    else applyPendingRangeDamage(client, newKey);
   }, delay);
   found.pending.timer.unref?.();
   client.pendingRangeDamages.set(newKey, found.pending);
@@ -6822,6 +7774,12 @@ function queueRangeAttack(client, targetId, attackMsg, itemId, idSfxHit, source,
     if (source === "manual") client.pendingRangeTargetId = targetId;
     return false;
   }
+  const weaponProp = equippedWeaponProp(client);
+  const bulletError = bulletRequirementError(client, weaponProp, "that attack");
+  if (bulletError) {
+    if (source === "manual") sendText(client, bulletError);
+    return false;
+  }
   if (!canAttackClaimedMonster(client, target, source)) return false;
 
   const now = Date.now();
@@ -6833,10 +7791,11 @@ function queueRangeAttack(client, targetId, attackMsg, itemId, idSfxHit, source,
   sendAttackMotion(client, targetId, attackMsg, PACKET.RANGE_ATTACK, finalItemId, 0, motionSfxHit, includeSelf);
   if (source === "manual") client.lastManualAttackAt = now;
   client.rangeAttackBusyUntil = now + attackIntervalForType(PACKET.RANGE_ATTACK, client);
+  if (propNeedsEquippedBullet(weaponProp)) consumeEquippedBullet(client, state, 1);
 
   const key = pendingRangeDamageKey(pendingSfxHit, targetId, source);
   clearPendingRangeDamage(client, key);
-  const delayMs = rangeDamageDelayForClient(client);
+  const delayMs = projectileDamageDelayForClient(client, PACKET.RANGE_ATTACK);
   const timer = setTimeout(() => {
     applyPendingRangeDamage(client, key);
   }, delayMs);
@@ -6844,8 +7803,67 @@ function queueRangeAttack(client, targetId, attackMsg, itemId, idSfxHit, source,
   if (!client.pendingRangeDamages) client.pendingRangeDamages = new Map();
   client.pendingRangeDamages.set(key, {
     targetId,
+    attackType: PACKET.RANGE_ATTACK,
     attackMsg,
+    param2: finalItemId,
     itemId: finalItemId,
+    idSfxHit: pendingSfxHit,
+    state,
+    source,
+    skill: null,
+    createdAt: now,
+    delayMs,
+    timer
+  });
+  return true;
+}
+
+function queueMagicAttack(client, targetId, attackMsg, magicPower, idSfxHit, source, state, options = {}) {
+  if (!client.world || !client.playerId || client.socket.destroyed) return false;
+  const weaponProp = equippedWeaponProp(client);
+  if (weaponProp?.kind3 !== IK3_WAND) {
+    if (source === "manual") sendText(client, "A wand is required for magic attacks.");
+    return false;
+  }
+  const target = client.world.objects?.get(targetId);
+  if (!target || target.characterKey) {
+    if (source === "manual") sendText(client, "That target cannot be attacked yet.");
+    return false;
+  }
+  if (!target.alive) {
+    if (source === "manual") sendText(client, "The target is already down.");
+    return false;
+  }
+  if (!projectileTargetWithinReach(client, target, PACKET.MAGIC_ATTACK)) {
+    return false;
+  }
+  if (!canAttackClaimedMonster(client, target, source)) return false;
+
+  const now = Date.now();
+  const finalMagicPower = clampInt(magicPower, 0, 4);
+  const motionSfxHit = finiteInt(idSfxHit, 0);
+  const pendingSfxHit = options.bindSfxId === true ? motionSfxHit : 0;
+  const includeSelf = source === "auto" && options.includeSelf !== false;
+  sendAttackMotion(client, targetId, attackMsg, PACKET.MAGIC_ATTACK, finalMagicPower, 0, motionSfxHit, includeSelf);
+  if (source === "manual") client.lastManualAttackAt = now;
+  client.rangeAttackBusyUntil = now + attackIntervalForType(PACKET.MAGIC_ATTACK, client);
+  if (finalMagicPower >= 1) addActionPoint(client, 1, state);
+  if (finalMagicPower === 3) consumeWandChargeMp(client, weaponProp, state);
+
+  const key = pendingRangeDamageKey(pendingSfxHit, targetId, source);
+  clearPendingRangeDamage(client, key);
+  const delayMs = SFX_DAMAGE_EXPIRE_MS;
+  const timer = setTimeout(() => {
+    expirePendingRangeDamage(client, key);
+  }, delayMs);
+  timer.unref?.();
+  if (!client.pendingRangeDamages) client.pendingRangeDamages = new Map();
+  client.pendingRangeDamages.set(key, {
+    targetId,
+    attackType: PACKET.MAGIC_ATTACK,
+    attackMsg,
+    param2: finalMagicPower,
+    itemId: 0,
     idSfxHit: pendingSfxHit,
     state,
     source,
@@ -6866,53 +7884,103 @@ function scheduleRangeAutoAttack(client, state, delayMs) {
     if (!queued) return;
     if (queued.targetId !== client.attackTargetId) return;
     fireRangeAutoAttack(client, queued.state ?? state, {
+      type: queued.type,
       attackMsg: queued.attackMsg,
       itemId: queued.itemId,
+      magicPower: queued.magicPower,
       idSfxHit: queued.idSfxHit,
-      includeSelf: false
+      includeSelf: queued.includeSelf
     });
   }, Math.max(80, delayMs));
   client.attackTimer.unref?.();
 }
 
+function scheduleProjectileAutoRetry(client, targetId, attackType, state, delayMs) {
+  if (!targetId || !isProjectileAttackType(attackType)) return false;
+  client.rangeQueuedAttack = {
+    type: attackType,
+    targetId,
+    attackMsg: client.attackMsg ?? (isMagicAttackType(attackType) ? OBJMSG_ATK_MAGIC1 : OBJMSG_ATK_RANGE1),
+    itemId: client.attackParam2 ?? equippedWeaponItemId(client),
+    magicPower: client.attackParam2 ?? 0,
+    idSfxHit: 0,
+    state,
+    includeSelf: isMagicAttackType(attackType)
+  };
+  scheduleRangeAutoAttack(client, state, delayMs);
+  return true;
+}
+
 function fireRangeAutoAttack(client, state, options = {}) {
   if (!client.world || !client.playerId || client.socket.destroyed) return false;
   const targetId = client.attackTargetId;
-  if (!targetId || !isRangeAttackType(client.attackType)) return false;
+  const attackType = client.attackType ?? options.type ?? PACKET.RANGE_ATTACK;
+  if (!targetId || !isProjectileAttackType(attackType)) return false;
 
   const target = client.world.objects?.get(targetId);
   if (!target || target.characterKey || !target.alive) {
     stopAutoAttack(client);
     return false;
   }
-  if (!rangeTargetWithinReach(client, target)) {
+  if (!projectileTargetWithinReach(client, target, attackType)) {
+    if (client.attackWaitForRange && Date.now() - (client.attackStartedAt ?? Date.now()) < ATTACK_APPROACH_GRACE_MS) {
+      scheduleProjectileAutoRetry(client, targetId, attackType, state, 150);
+      return true;
+    }
     stopAutoAttack(client);
     return false;
   }
+  if (client.attackWaitForRange && Date.now() - (client.lastMoveAt ?? 0) < RANGE_AUTO_MOVE_PAUSE_MS) {
+    scheduleProjectileAutoRetry(client, targetId, attackType, state, RANGE_AUTO_MOVE_PAUSE_MS);
+    return true;
+  }
 
-  const attackMsg = options.attackMsg ?? client.attackMsg ?? OBJMSG_ATK_RANGE1;
+  const magic = isMagicAttackType(attackType);
+  const attackMsg = options.attackMsg ?? client.attackMsg ?? (magic ? OBJMSG_ATK_MAGIC1 : OBJMSG_ATK_RANGE1);
   const itemId = options.itemId ?? client.attackParam2 ?? equippedWeaponItemId(client);
+  const magicPower = options.magicPower ?? client.attackParam2 ?? 0;
   const idSfxHit = options.idSfxHit ?? 0;
-  const includeSelf = false;
-  const canContinue = queueRangeAttack(
-    client,
-    targetId,
-    attackMsg,
-    itemId,
-    idSfxHit,
-    "auto",
-    state,
-    { includeSelf }
-  );
+  const includeSelf = options.includeSelf ?? false;
+  const canContinue = magic
+    ? queueMagicAttack(
+        client,
+        targetId,
+        attackMsg,
+        magicPower,
+        idSfxHit,
+        "auto",
+        state,
+        { includeSelf }
+      )
+    : queueRangeAttack(
+        client,
+        targetId,
+        attackMsg,
+        itemId,
+        idSfxHit,
+        "auto",
+        state,
+        { includeSelf }
+      );
   if (!canContinue) {
     stopAutoAttack(client);
     return false;
   }
 
   const now = Date.now();
-  const interval = attackIntervalForType(PACKET.RANGE_ATTACK, client);
+  const interval = attackIntervalForType(attackType, client);
   client.lastAutoAttackAt = now;
   client.rangeAttackBusyUntil = now + interval;
+  client.rangeQueuedAttack = {
+    type: attackType,
+    targetId,
+    attackMsg,
+    itemId,
+    magicPower,
+    idSfxHit: 0,
+    state,
+    includeSelf: magic
+  };
   scheduleRangeAutoAttack(client, state, interval);
   return true;
 }
@@ -6926,7 +7994,7 @@ function startRangeAutoAttack(client, targetId, attackMsg, itemId, idSfxHit, sta
   client.attackType = PACKET.RANGE_ATTACK;
   client.attackParam2 = itemId;
   client.attackParam3 = 0;
-  client.attackWaitForRange = false;
+  client.attackWaitForRange = options.waitForRange ?? false;
   if (!client.attackStartedAt) client.attackStartedAt = Date.now();
   client.pendingRangeTargetId = null;
 
@@ -6949,9 +8017,48 @@ function startRangeAutoAttack(client, targetId, attackMsg, itemId, idSfxHit, sta
   });
 }
 
+function startMagicAutoAttack(client, targetId, attackMsg, magicPower, idSfxHit, state, options = {}) {
+  if (client.attackTargetId && client.attackTargetId !== targetId) stopAutoAttack(client);
+
+  const alreadyAttackingTarget = client.attackTargetId === targetId && isMagicAttackType(client.attackType);
+  client.attackTargetId = targetId;
+  client.attackMsg = attackMsg || OBJMSG_ATK_MAGIC1;
+  client.attackType = PACKET.MAGIC_ATTACK;
+  client.attackParam2 = clampInt(magicPower, 0, 4);
+  client.attackParam3 = 0;
+  client.attackWaitForRange = options.waitForRange ?? false;
+  if (!client.attackStartedAt) client.attackStartedAt = Date.now();
+  client.pendingRangeTargetId = null;
+
+  if (alreadyAttackingTarget && client.attackTimer) {
+    client.rangeQueuedAttack = {
+      type: PACKET.MAGIC_ATTACK,
+      targetId,
+      attackMsg: attackMsg || OBJMSG_ATK_MAGIC1,
+      magicPower: clampInt(magicPower, 0, 4),
+      idSfxHit: finiteInt(idSfxHit, 0),
+      state,
+      includeSelf: options.includeSelf ?? true
+    };
+    return true;
+  }
+
+  return fireRangeAutoAttack(client, state, {
+    type: PACKET.MAGIC_ATTACK,
+    includeSelf: options.includeSelf ?? false,
+    attackMsg: attackMsg || OBJMSG_ATK_MAGIC1,
+    magicPower,
+    idSfxHit
+  });
+}
+
 function startAutoAttack(client, targetId, attackMsg, type, state, param2, param3, options = {}) {
   if (isRangeAttackType(type)) {
     startRangeAutoAttack(client, targetId, attackMsg, param2, param3, state, options);
+    return;
+  }
+  if (isMagicAttackType(type)) {
+    startMagicAutoAttack(client, targetId, attackMsg, param2, param3, state, options);
     return;
   }
   if (client.attackTimer && client.attackTargetId === targetId) {
@@ -7028,9 +8135,29 @@ function startAutoAttack(client, targetId, attackMsg, type, state, param2, param
 function startAutoAttackFromDestObj(client, targetId, state) {
   const target = client.world?.objects?.get(targetId);
   if (!target || target.characterKey || !target.alive) return false;
-  const rangeAttack = isBowEquipped(client);
-  if (rangeAttack) {
-    client.pendingRangeTargetId = targetId;
+  sendSetTarget(client, targetId);
+  if (isBowEquipped(client)) {
+    startRangeAutoAttack(
+      client,
+      targetId,
+      OBJMSG_ATK_RANGE1,
+      equippedWeaponItemId(client),
+      0,
+      state,
+      { waitForRange: true }
+    );
+    return true;
+  }
+  if (isWandEquipped(client)) {
+    startMagicAutoAttack(
+      client,
+      targetId,
+      OBJMSG_ATK_MAGIC1,
+      0,
+      0,
+      state,
+      { waitForRange: true, includeSelf: true }
+    );
     client.attackStartedAt = Date.now();
     return true;
   }
@@ -7120,13 +8247,18 @@ function handleClientSnapshot(client, reader, state) {
 }
 
 function handleMeleeAttack(client, reader, type, state) {
-  if (reader.remaining < 16) return;
+  if (reader.remaining < (isMagicAttackType(type) ? 24 : 16)) return;
   const attackMsg = reader.u32();
   const targetId = reader.u32();
   let param2 = 0;
   let param3 = 0;
   let idSfxHit = 0;
-  if (isRangeAttackType(type)) {
+  if (isMagicAttackType(type)) {
+    reader.i32();
+    reader.i32();
+    param2 = reader.i32();
+    idSfxHit = reader.i32();
+  } else if (isRangeAttackType(type)) {
     param2 = reader.u32();
     idSfxHit = reader.i32();
   } else {
@@ -7136,9 +8268,13 @@ function handleMeleeAttack(client, reader, type, state) {
 
   if (LOG_COMBAT_EVENTS) {
     console.log(
-      `[Cache] ${type === PACKET.MELEE_ATTACK2 ? "MELEE_ATTACK2" : type === PACKET.RANGE_ATTACK ? "RANGE_ATTACK" : "MELEE_ATTACK"} ` +
+      `[Cache] ${attackTypeLabel(type)} ` +
       `request target=${targetId} attackMsg=${attackMsg} param2=${param2} param3=${param3} sfx=${idSfxHit}`
     );
+  }
+  if (isMagicAttackType(type)) {
+    startMagicAutoAttack(client, targetId, attackMsg, param2, idSfxHit, state, { includeSelf: false });
+    return;
   }
   if (isRangeAttackType(type)) {
     startRangeAutoAttack(client, targetId, attackMsg, param2, idSfxHit, state, { includeSelf: false });
@@ -7166,7 +8302,7 @@ function handleSfxId(client, reader) {
     maxDamageCount,
     createdAt: Date.now()
   });
-  if (flags & AF_RANGE) attachSfxIdToPendingRangeDamage(client, idSfxHit, targetId);
+  if (isSfxDamageFlags(flags)) attachSfxIdToPendingRangeDamage(client, idSfxHit, targetId);
 }
 
 function handleSfxHit(client, reader, state) {
@@ -7187,18 +8323,31 @@ function handleSfxHit(client, reader, state) {
   if (flushPendingRangeDamage(client, idSfxHit, state)) return;
 
   const sfx = client.sfxHits?.get(idSfxHit);
-  if (sfx && (sfx.flags & AF_RANGE)) {
+  if (sfx && isSfxDamageFlags(sfx.flags)) {
+    const magic = (sfx.flags & AF_MAGIC) !== 0;
+    const skillMagic = (sfx.flags & AF_MAGICSKILL) !== 0;
+    const skillMelee = (sfx.flags & AF_MELEESKILL) !== 0;
+    const sfxSkillId = isValidSkillId(skillId) ? skillId : (isValidSkillId(sfx.skillId) ? sfx.skillId : 0);
+    const sfxSkill = (skillMagic || skillMelee) && sfxSkillId
+      ? { skillId: sfxSkillId, level: clampInt(magicPower, 1, MAX_SKILL_LEVEL) }
+      : null;
+    const attackType = skillMagic || magic ? PACKET.MAGIC_ATTACK : PACKET.RANGE_ATTACK;
     applyAttackDamage(
       client,
       sfx.targetId,
-      OBJMSG_ATK_RANGE1,
-      PACKET.RANGE_ATTACK,
-      "range-hit",
+      sfxSkillId || (magic ? OBJMSG_ATK_MAGIC1 : OBJMSG_ATK_RANGE1),
+      attackType,
+      sfxSkill ? "skill" : (magic ? "magic-hit" : "range-hit"),
       state,
       magicPower,
       0,
-      null,
-      { skipAttackMotion: true, idSfxHit, countAsManual: true }
+      sfxSkill,
+      {
+        skipAttackMotion: true,
+        idSfxHit,
+        countAsManual: true,
+        damageFlags: sfxSkill ? (skillMagic ? AF_MAGICSKILL : AF_MELEESKILL) : undefined
+      }
     );
     client.sfxHits.delete(idSfxHit);
     client.consumedSfxHits?.add(idSfxHit);
@@ -7359,7 +8508,11 @@ export function createCache({ host, state }) {
         if (reader.remaining >= 5) {
           const objid = reader.u32();
           const clearMode = reader.u8();
-          if (clearMode > 0) stopAutoAttackForNewIntent(client, objid);
+          if (clearMode === 2) {
+            client.setTargetId = objid && objid !== NULL_ID ? objid : null;
+          } else if (clearMode > 0) {
+            if (client.setTargetId === objid) client.setTargetId = null;
+          }
         }
         return;
       }
@@ -7396,6 +8549,42 @@ export function createCache({ host, state }) {
 
       if (type === PACKET.DOUSEITEM) {
         handleDoUseItem(client, reader, state);
+        return;
+      }
+
+      if (type === PACKET.OPENBANKWND) {
+        handleOpenBankWindow(client, reader);
+        return;
+      }
+
+      if (type === PACKET.CLOSEBANKWND) {
+        client.bankOpen = false;
+        client.bankWindowOpen = false;
+        return;
+      }
+
+      if (type === PACKET.CHANGEBANKPASS) {
+        handleChangeBankPass(client, reader, state);
+        return;
+      }
+
+      if (type === PACKET.CONFIRMBANK) {
+        handleConfirmBank(client, reader);
+        return;
+      }
+
+      if (type === PACKET.GUILD_BANK_WND) {
+        sendText(client, "Guild bank services need guild data and are not available yet.");
+        return;
+      }
+
+      if (type === PACKET.GUILD_BANK_WND_CLOSE) {
+        client.guildBankOpen = false;
+        return;
+      }
+
+      if (type === PACKET.SETLODELIGHT) {
+        handleSetLodelight(client, state);
         return;
       }
 
@@ -7454,11 +8643,15 @@ export function createCache({ host, state }) {
         return;
       }
 
+      if (type === PACKET.TELESKILL) {
+        handleTeleSkill(client, reader, state);
+        return;
+      }
+
       if (
         type === PACKET.QUERY_PLAYER_DATA ||
         type === PACKET.CREATEANGEL ||
-        type === PACKET.CREATEANGEL_SIGNED ||
-        type === PACKET.TELESKILL
+        type === PACKET.CREATEANGEL_SIGNED
       ) {
         return;
       }
@@ -7478,7 +8671,12 @@ export function createCache({ host, state }) {
         return;
       }
 
-      if (type === PACKET.MELEE_ATTACK || type === PACKET.RANGE_ATTACK || type === PACKET.MELEE_ATTACK2) {
+      if (
+        type === PACKET.MELEE_ATTACK ||
+        type === PACKET.MAGIC_ATTACK ||
+        type === PACKET.RANGE_ATTACK ||
+        type === PACKET.MELEE_ATTACK2
+      ) {
         handleMeleeAttack(client, reader, type, state);
         return;
       }
